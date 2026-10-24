@@ -5,10 +5,13 @@ Data contract (what the preprocessing notebook must produce, one row per hour):
     solar   household PV output in kW         (>= 0, no NaN)
     price   grid price, GBP/kWh (or GBP/MWh with price_unit="mwh")
     timestamp (optional) used for hour-of-day / month features and date-based splits
+
+Any other numeric columns in the file (load forecast, wind, the other price series, ...) are kept
+in `EnergyData.extra` by name.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -22,6 +25,8 @@ class EnergyData:
     hour: np.ndarray  # 0..23
     month: np.ndarray  # 1..12
     timestamps: np.ndarray | None = None  # datetime64[ns], tz-naive (UTC wall time)
+    # extra hourly columns kept by name (same length, finite, units as in the source file)
+    extra: dict[str, np.ndarray] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.load_kw = np.asarray(self.load_kw, dtype=np.float64)
@@ -42,6 +47,12 @@ class EnergyData:
                 )
         if (self.load_kw < 0).any() or (self.solar_kw < 0).any():
             raise ValueError("load and solar must be non-negative")
+        self.extra = {name: np.asarray(col, dtype=np.float64) for name, col in self.extra.items()}
+        for name, col in self.extra.items():
+            if len(col) != n:
+                raise ValueError(f"extra column {name!r} has length {len(col)}, expected {n}")
+            if not np.all(np.isfinite(col)):
+                raise ValueError(f"extra column {name!r} contains NaN/inf")
 
     def __len__(self) -> int:
         return len(self.load_kw)
@@ -49,7 +60,12 @@ class EnergyData:
     # construction
     @classmethod
     def from_dataframe(cls, df: pd.DataFrame, price_unit: str = "kwh",
-                       timestamp_col: str = "timestamp") -> "EnergyData":
+                       timestamp_col: str = "timestamp", keep_extra: bool = True) -> "EnergyData":
+        """Build from a dataframe with columns load, solar, price (+ optional timestamp).
+
+        With keep_extra=True every other numeric column is stored in `.extra` as-is (the price_unit
+        conversion applies only to `price`).
+        """
         missing = [c for c in ("load", "solar", "price") if c not in df.columns]
         if missing:
             raise ValueError(f"dataframe is missing columns: {missing}")
@@ -75,16 +91,23 @@ class EnergyData:
             hour = idx % 24
             month = np.minimum(idx // (24 * 30), 11) + 1
             stamps = None
-        return cls(df["load"].to_numpy(), df["solar"].to_numpy(), price, hour, month, stamps)
+        extra = {}
+        if keep_extra:
+            used = {"load", "solar", "price", timestamp_col}
+            extra = {c: df[c].to_numpy(dtype=np.float64) for c in df.columns
+                     if c not in used and pd.api.types.is_numeric_dtype(df[c])}
+        return cls(df["load"].to_numpy(), df["solar"].to_numpy(), price, hour, month, stamps, extra)
 
     @classmethod
     def from_gb_household(cls, path: str = "data/gb_household.csv",
-                          price_col: str = "price_day_ahead_per_kwh",
+                          price_col: str = "price_current_per_kwh",
                           include_wind: bool = False) -> "EnergyData":
         """Load the file written by notebook 03 (data/gb_household.csv).
 
-        Columns used: load_kw, solar_generation_kw (+ wind_generation_kw if include_wind) and
-        `price_col`".
+        Used by the environment: load_kw, solar_generation_kw (+ wind_generation_kw if include_wind)
+        and `price_col` (default price_current_per_kwh; use "price_day_ahead_per_kwh" for the
+        day-ahead series). Every other column is kept in `.extra` under its CSV name, e.g.
+        load_forecast_kw, wind_generation_kw and whichever price series was not chosen.
         """
         df = pd.read_csv(path)
         renewable = df["solar_generation_kw"]
@@ -92,17 +115,20 @@ class EnergyData:
             renewable = renewable + df["wind_generation_kw"]
         out = pd.DataFrame({"timestamp": df["timestamp"], "load": df["load_kw"],
                             "solar": renewable, "price": df[price_col]})
+        for c in df.columns:
+            if c in ("timestamp", "load_kw", price_col):
+                continue
+            if c == "solar_generation_kw" and not include_wind:
+                continue  # identical to the solar channel, no need to store twice
+            out[c] = df[c]
         return cls.from_dataframe(out, price_unit="kwh")
-
-    @classmethod
-    def from_csv(cls, path: str, **kwargs) -> "EnergyData":
-        return cls.from_dataframe(pd.read_csv(path), **kwargs)
 
     # helpers
     def slice(self, start: int, stop: int) -> "EnergyData":
         sl = slice(start, stop)
         return EnergyData(self.load_kw[sl], self.solar_kw[sl], self.price[sl], self.hour[sl],
-                          self.month[sl], None if self.timestamps is None else self.timestamps[sl])
+                          self.month[sl], None if self.timestamps is None else self.timestamps[sl],
+                          {name: col[sl] for name, col in self.extra.items()})
 
     def between(self, start: str, end: str) -> "EnergyData":
         """Rows with start <= timestamp < end, e.g. data.between('2015-01-01', '2018-01-01')."""
