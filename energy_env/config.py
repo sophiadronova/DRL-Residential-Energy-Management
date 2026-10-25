@@ -1,8 +1,24 @@
 """Configuration dataclasses for the residential energy-management environment."""
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
+from .constants import (
+    SOLAR,
+    DISCRETE,
+    ACTION_MODES,
+    VALID_RENEWABLE_SOURCES,
+    VALID_OPTIONAL_OBS,
+    LOAD,
+    PRICE_CURRENT,
+    SOC,
+    RENEWABLE,
+    HOUR_SIN,
+    HOUR_COS,
+    MONTH_SIN,
+    MONTH_COS,
+)
 
 @dataclass(frozen=True)
 class BatteryConfig:
@@ -38,20 +54,72 @@ class BatteryConfig:
 @dataclass(frozen=True)
 class EnvConfig:
     battery: BatteryConfig = field(default_factory=BatteryConfig)
-    action_mode: str = "discrete"  # "discrete" (charge/idle/discharge) or "continuous" in [-1, 1]
+
+    renewable_sources: tuple[str, ...] = (SOLAR,)
+
+    # agent configuration
+    action_mode: str = DISCRETE  # "discrete" (charge/idle/discharge) or "continuous" in [-1, 1]
+    optional_obs: tuple[str, ...] = ()
+
+    # existing settings
     episode_len: int | None = 168  # hours per episode; None = one pass over the whole dataset
     random_start: bool = True  # sample the episode start uniformly (training); False = start at 0
     random_initial_soc: bool = False
     dt_hours: float = 1.0
+
+    # grid configuration
     allow_export: bool = False  # stretch goal: sell surplus solar to the grid
     export_price_ratio: float = 0.5  # export price = ratio * the current import price
+
+    # reward and normalization
     reward_scale: float = 1.0  # reward = -cost * reward_scale (cost itself is in GBP)
     normalize_obs: bool = True
 
+    @property
+    def obs_names(self) -> tuple[str, ...]:
+        """Generate observation names based on environment configuration."""
+
+        names = [LOAD, PRICE_CURRENT, SOC,]
+        if self.renewable_sources:
+            names.append(RENEWABLE)
+        names.extend(self.optional_obs)
+        names.extend([HOUR_SIN, HOUR_COS, MONTH_SIN, MONTH_COS,])
+
+        return tuple(names)
+
+
     def __post_init__(self) -> None:
-        if self.action_mode not in ("discrete", "continuous"):
-            raise ValueError("action_mode must be 'discrete' or 'continuous'")
+        if self.action_mode not in ACTION_MODES:
+            raise ValueError(f"action_mode must be one of {ACTION_MODES}")
         if self.episode_len is not None and self.episode_len < 1:
             raise ValueError("episode_len must be >= 1 or None")
         if self.dt_hours <= 0:
             raise ValueError("dt_hours must be positive")
+        if not set(self.renewable_sources).issubset(VALID_RENEWABLE_SOURCES):
+            raise ValueError("Invalid renewable source")
+        if len(set(self.renewable_sources)) != len(self.renewable_sources):
+            raise ValueError("Duplicate renewable sources")
+        if not set(self.optional_obs).issubset(VALID_OPTIONAL_OBS):
+            raise ValueError("Invalid optional observation")
+        if len(set(self.optional_obs)) != len(self.optional_obs):
+            raise ValueError("Duplicate optional observations")
+        if self.export_price_ratio < 0:
+            raise ValueError("export_price_ratio must be non-negative")
+        if self.reward_scale <= 0:
+            raise ValueError("reward_scale must be positive")
+
+
+def load_config(path: str) -> EnvConfig:
+    with open(path, "r") as f:
+        settings = json.load(f)
+
+    # optional battery overrides
+    if "battery" in settings:
+        settings["battery"] = BatteryConfig(**settings["battery"])
+
+    # convert json lists to tuples
+    for key in ("renewable_sources", "optional_obs"):
+        if key in settings:
+            settings[key] = tuple(settings[key])
+
+    return EnvConfig(**settings)
