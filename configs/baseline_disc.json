@@ -5,7 +5,6 @@
   "optional_obs": [],
   "episode_len": 168,
 
-  "_battery_comment": "can change battery config like below",
   "battery": {
     "capacity_kwh": 10.0
   }
