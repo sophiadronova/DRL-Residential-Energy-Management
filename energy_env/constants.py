@@ -19,6 +19,10 @@ HOUR_COS = "hour_cos"
 MONTH_SIN = "month_sin"
 MONTH_COS = "month_cos"
 
+BATTERY = "battery"
+RENEWABLE_SOURCES = "renewable_sources"
+OPTIONAL_OBS = "optional_obs"
+
 # mapping to dataset columns
 COLUMN_MAP = {
     LOAD: "load_kw",

@@ -18,6 +18,9 @@ from .constants import (
     HOUR_COS,
     MONTH_SIN,
     MONTH_COS,
+    BATTERY,
+    RENEWABLE_SOURCES,
+    OPTIONAL_OBS
 )
 
 @dataclass(frozen=True)
@@ -114,11 +117,11 @@ def load_config(path: str) -> EnvConfig:
         settings = json.load(f)
 
     # optional battery overrides
-    if "battery" in settings:
-        settings["battery"] = BatteryConfig(**settings["battery"])
+    if BATTERY in settings:
+        settings[BATTERY] = BatteryConfig(**settings[BATTERY])
 
     # convert json lists to tuples
-    for key in ("renewable_sources", "optional_obs"):
+    for key in (RENEWABLE_SOURCES, OPTIONAL_OBS):
         if key in settings:
             settings[key] = tuple(settings[key])
 
