@@ -1,3 +1,8 @@
+# raw data
+time_series_60min_singleindex.csv
+
+*.pyc
+
 # ignore csv datasets
 data/*.csv
 

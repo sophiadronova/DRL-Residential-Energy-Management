@@ -1,0 +1,11 @@
+{
+  "renewable_sources": ["solar"],
+  "allow_export": false,
+  "action_mode": "discrete",
+  "optional_obs": [],
+  "episode_len": 168,
+
+  "battery": {
+    "capacity_kwh": 10.0
+  }
+}

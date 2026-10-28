@@ -1,0 +1,10 @@
+{
+  "renewable_sources": ["solar"],
+  "allow_export": false,
+  "action_mode": "discrete",
+  "optional_obs": [
+    "load_forecast",
+    "price_day_ahead"
+  ],
+  "episode_len": 168
+}
