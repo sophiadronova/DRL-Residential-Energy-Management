@@ -1,0 +1,7 @@
+{
+  "renewable_sources": ["solar", "wind"],
+  "allow_export": false,
+  "action_mode": "continuous",
+  "optional_obs": [],
+  "episode_len": 168
+}
