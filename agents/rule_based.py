@@ -13,9 +13,17 @@ def select_battery_mode(
     high_price,
     min_soc=0.10,
     max_soc=0.95,
+    min_surplus_kw=0.5,
 ):
-    # charge when renewable generation exceeds demand
-    if renewable > load and soc < max_soc:
+    # # charge when renewable generation exceeds demand
+    # if renewable > load and soc < max_soc:
+    #     return MODE_CHARGE
+
+    # charge from renewable surplus when surplus sufficiently large
+    if (
+        renewable - load >= min_surplus_kw
+        and soc < max_soc
+    ):
         return MODE_CHARGE
 
     # charge from the grid when electricity is cheap

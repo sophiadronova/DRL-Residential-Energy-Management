@@ -15,12 +15,14 @@ class RuleBasedContinuous:
         max_power_kw=2.5,
         min_soc=0.10,
         max_soc=0.95,
+        min_surplus_kw=0.5,
     ):
         self.low_price = low_price
         self.high_price = high_price
         self.max_power_kw = max_power_kw
         self.min_soc = min_soc
         self.max_soc = max_soc
+        self.min_surplus_kw = min_surplus_kw
 
     def predict(self, load, renewable, price, soc):
         mode = select_battery_mode(
@@ -32,6 +34,7 @@ class RuleBasedContinuous:
             high_price=self.high_price,
             min_soc=self.min_soc,
             max_soc=self.max_soc,
+            min_surplus_kw=self.min_surplus_kw,
         )
 
         if mode == MODE_CHARGE:

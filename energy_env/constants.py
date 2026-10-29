@@ -1,4 +1,6 @@
 # observation features
+TIMESTAMP = "timestamp"
+
 LOAD = "load"
 PRICE_CURRENT = "price_current"
 
