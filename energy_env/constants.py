@@ -38,3 +38,20 @@ DISCRETE = "discrete"
 CONTINUOUS = "continuous"
 
 ACTION_MODES = (DISCRETE, CONTINUOUS)
+
+# battery modes
+MODE_CHARGE = "charge"
+MODE_IDLE = "idle"
+MODE_DISCHARGE = "discharge"
+
+# discrete battery actions
+ACTION_CHARGE = 0
+ACTION_IDLE = 1
+ACTION_DISCHARGE = 2
+
+# map battery modes to discrete actions
+MODE_TO_ACTION = {
+    MODE_CHARGE: ACTION_CHARGE,
+    MODE_IDLE: ACTION_IDLE,
+    MODE_DISCHARGE: ACTION_DISCHARGE,
+}
