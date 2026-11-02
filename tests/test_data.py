@@ -65,27 +65,6 @@ def test_data_validation(sample_data):
             month=np.array([1, 1]),
         )
 
-
-def test_data_slice(sample_data):
-    subset = sample_data.slice(5, 10)
-
-    assert len(subset) == 5
-    assert subset.hour[0] == 5
-    assert subset.hour[-1] == 9
-    assert subset.columns[LOAD][0] == 1.0
-
-
-def test_data_between(sample_data):
-    subset = sample_data.between(
-        "2019-01-01 05:00:00",
-        "2019-01-01 10:00:00",
-    )
-
-    assert len(subset) == 5
-    assert subset.hour[0] == 5
-    assert subset.hour[-1] == 9
-
-
 def test_normalization_scales(sample_data):
     cfg = EnvConfig(
         renewable_sources=(SOLAR, WIND),

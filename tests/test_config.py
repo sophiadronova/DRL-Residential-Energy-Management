@@ -1,8 +1,6 @@
-import json
-
 import pytest
 
-from energy_env.config import BatteryConfig, EnvConfig, load_config
+from energy_env.config import BatteryConfig, EnvConfig
 from energy_env.constants import (
     SOLAR, WIND, RENEWABLE, LOAD_FORECAST,
     PRICE_DAY_AHEAD, CONTINUOUS,
@@ -69,26 +67,3 @@ def test_invalid_battery_config(kwargs):
 def test_invalid_env_config(kwargs):
     with pytest.raises(ValueError):
         EnvConfig(**kwargs)
-
-
-def test_load_config(tmp_path):
-    settings = {
-        "battery": {
-            "capacity_kwh": 10.0,
-        },
-        "renewable_sources": ["solar", "wind"],
-        "action_mode": "continuous",
-        "optional_obs": ["load_forecast"],
-        "episode_len": 24,
-    }
-
-    path = tmp_path / "test_config.json"
-    path.write_text(json.dumps(settings))
-
-    cfg = load_config(str(path))
-
-    assert cfg.battery.capacity_kwh == 10.0
-    assert cfg.renewable_sources == (SOLAR, WIND)
-    assert cfg.optional_obs == (LOAD_FORECAST,)
-    assert cfg.action_mode == CONTINUOUS
-    assert cfg.episode_len == 24

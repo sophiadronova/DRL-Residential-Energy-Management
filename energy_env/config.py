@@ -110,19 +110,3 @@ class EnvConfig:
             raise ValueError("export_price_ratio must be non-negative")
         if self.reward_scale <= 0:
             raise ValueError("reward_scale must be positive")
-
-
-def load_config(path: str) -> EnvConfig:
-    with open(path, "r") as f:
-        settings = json.load(f)
-
-    # optional battery overrides
-    if BATTERY in settings:
-        settings[BATTERY] = BatteryConfig(**settings[BATTERY])
-
-    # convert json lists to tuples
-    for key in (RENEWABLE_SOURCES, OPTIONAL_OBS):
-        if key in settings:
-            settings[key] = tuple(settings[key])
-
-    return EnvConfig(**settings)
