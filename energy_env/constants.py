@@ -69,3 +69,12 @@ VAL = "val"
 TEST = "test"
 
 DATA_SPLITS = (TRAIN, VAL, TEST)
+
+# algorithm names
+BASELINES = "baselines"
+DQN = "dqn"
+DDQN = "ddqn"
+PPO = "ppo"
+SAC = "sac"
+
+ALGORITHMS = (BASELINES, DQN, DDQN, PPO, SAC)

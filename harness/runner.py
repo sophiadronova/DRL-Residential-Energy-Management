@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, asdict
+from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -50,6 +52,8 @@ def run_experiment(algo: str, train_fn, protocol: Protocol | None = None, params
     """Train + evaluate algorithm once per seed. Saves every run and returns its summaries."""
     proto = protocol or Protocol()
     splits = splits or load_splits(proto.data_path, proto.data_config())
+    run_id = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    run_dir = Path(proto.results_dir) / algo / run_id
     env_kwargs = dict(proto.env_kwargs)
     if proto.battery is not None:
         env_kwargs[BATTERY] = proto.battery
@@ -58,12 +62,23 @@ def run_experiment(algo: str, train_fn, protocol: Protocol | None = None, params
         envs = make_envs(splits, action_mode=proto.action_mode,
                          train_episode_len=proto.train_episode_len, **env_kwargs)
         policy = train_fn(envs[TRAIN], envs[VAL], seed, proto.total_timesteps)
-        run_params = {"total_timesteps": proto.total_timesteps, "action_mode": proto.action_mode,
-                      **(params or {})}
+        run_params = {
+            "run_id": run_id,
+            "total_timesteps": proto.total_timesteps,
+            "action_mode": proto.action_mode,
+            "train_episode_len": proto.train_episode_len,
+            "renewable_sources": proto.renewable_sources,
+            "optional_obs": proto.optional_obs,
+            "battery": asdict(envs[TRAIN].cfg.battery),
+            "env_kwargs": proto.env_kwargs,
+            "algorithm_params": params or {},
+        }
+        # run_params = {"total_timesteps": proto.total_timesteps, "action_mode": proto.action_mode,
+        #               **(params or {})}
         for split in proto.eval_splits:
             result = evaluate(envs[split], policy, seed=seed)
-            save_result(result, algo, split, seed, run_params, proto.results_dir)
-    df = load_summaries(proto.results_dir)
+            save_result(result, algo, split, seed, run_params, run_dir)
+    df = load_summaries(run_dir)
     return df[df["algo"] == algo].reset_index(drop=True)
 
 

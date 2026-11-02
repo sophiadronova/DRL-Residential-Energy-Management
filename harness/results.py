@@ -10,7 +10,8 @@ from .evaluate import EvalResult
 
 
 def _base(results_dir, algo: str, split: str, seed: int) -> Path:
-    return Path(results_dir) / algo / f"{split}_seed{seed}"
+    # return Path(results_dir) / algo / f"{split}_seed{seed}"
+    return Path(results_dir) / f"{split}_seed{seed}"
 
 
 def save_result(result: EvalResult, algo: str, split: str, seed: int,
@@ -33,7 +34,7 @@ def load_trajectory(algo: str, split: str, seed: int, results_dir: str = "result
 def load_summaries(results_dir: str = "results") -> pd.DataFrame:
     """Every saved run as one row: algo, split, seed + all summary metrics."""
     rows = []
-    for path in sorted(Path(results_dir).glob("*/*_summary.json")):
+    for path in sorted(Path(results_dir).rglob("*_summary.json")):
         payload = json.loads(path.read_text())
         rows.append({"algo": payload["algo"], "split": payload["split"], "seed": payload["seed"],
                      **payload["summary"]})
