@@ -1,3 +1,6 @@
+# dataset paths
+DEFAULT_DATA_PATH = "data/gb_household.csv"
+
 # observation features
 TIMESTAMP = "timestamp"
 
@@ -39,6 +42,9 @@ COLUMN_MAP = {
 DISCRETE = "discrete"
 CONTINUOUS = "continuous"
 
+RULE_BASED_DISCRETE = "rule_based_discrete"
+RULE_BASED_CONTINUOUS = "rule_based_continuous"
+
 ACTION_MODES = (DISCRETE, CONTINUOUS)
 
 # battery modes
@@ -57,3 +63,9 @@ MODE_TO_ACTION = {
     MODE_IDLE: ACTION_IDLE,
     MODE_DISCHARGE: ACTION_DISCHARGE,
 }
+
+TRAIN = "train"
+VAL = "val"
+TEST = "test"
+
+DATA_SPLITS = (TRAIN, VAL, TEST)

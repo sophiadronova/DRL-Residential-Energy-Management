@@ -8,6 +8,8 @@ import pandas as pd
 
 from .policies import idle_policy
 
+from energy_env.constants import DISCRETE
+
 # the metrics every run reports (all come from the env's episode summary, plus the extras below)
 SUMMARY_KEYS = (
     "cost", "savings_pct", "idle_cost", "total_reward", "grid_import_kwh", "grid_export_kwh",
@@ -32,7 +34,7 @@ def rollout(env, policy, seed: int = 0, start_index: int = 0) -> tuple[pd.DataFr
         action = policy(obs, env)
         obs, reward, terminated, truncated, info = env.step(action)
         row = {k: v for k, v in info.items() if k != "episode"}
-        row["action"] = int(action) if env.cfg.action_mode == "discrete" else float(np.asarray(action).reshape(-1)[0])
+        row["action"] = int(action) if env.cfg.action_mode == DISCRETE else float(np.asarray(action).reshape(-1)[0])
         row["reward"] = reward
         if stamps is not None:
             row["timestamp"] = stamps[info["t"]]

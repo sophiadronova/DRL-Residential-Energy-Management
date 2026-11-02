@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .config import EnvConfig
-from .constants import TIMESTAMP, LOAD, PRICE_CURRENT, SOLAR, WIND, RENEWABLE, COLUMN_MAP
+from .constants import DEFAULT_DATA_PATH, TIMESTAMP, LOAD, PRICE_CURRENT, SOLAR, WIND, RENEWABLE, COLUMN_MAP
 
 @dataclass
 class EnergyData:
@@ -65,7 +65,7 @@ class EnergyData:
         return len(self.columns[LOAD])
 
     @classmethod
-    def from_gb_household(cls, path: str = "data/gb_household.csv",
+    def from_gb_household(cls, path: str = DEFAULT_DATA_PATH,
                           config: EnvConfig | None = None,) -> "EnergyData":
         """Load the file written by notebook 03 (data/gb_household.csv).
         Load household data using the selected environment configuration."""

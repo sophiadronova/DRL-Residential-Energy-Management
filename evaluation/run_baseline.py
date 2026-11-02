@@ -4,7 +4,7 @@ import pandas as pd
 from agents.rule_based_cont import RuleBasedContinuous
 from agents.rule_based_disc import RuleBasedDiscrete
 from energy_env import EnergyData, make_env
-from energy_env.constants import COLUMN_MAP, DISCRETE, CONTINUOUS, PRICE_CURRENT
+from energy_env.constants import DEFAULT_DATA_PATH, COLUMN_MAP, DISCRETE, CONTINUOUS, PRICE_CURRENT
 from energy_env.data import split_data
 from evaluation.evaluate import compare_agents, print_comparison
 
@@ -46,7 +46,7 @@ def tune_price_thresholds(train_df, env_factory, agent_class):
 
 def main():
     # Load and split dataset
-    df = pd.read_csv("data/gb_household.csv")
+    df = pd.read_csv(DEFAULT_DATA_PATH)
     train_df, val_df, test_df = split_data(df)
 
     # Create validation data object

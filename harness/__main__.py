@@ -9,6 +9,8 @@ from energy_env import BatteryConfig
 from . import (Protocol, aggregate, idle_policy, load_splits, load_summaries, make_random_policy,
                price_thresholds, rule_based_factory, run_baseline, tune_rule_based)
 
+from energy_env.constants import DISCRETE, CONTINUOUS, RULE_BASED_DISCRETE, RULE_BASED_CONTINUOUS
+
 
 def main() -> None:
     pd.set_option("display.width", 200)
@@ -20,8 +22,8 @@ def main() -> None:
         run_baseline("random", make_random_policy, Protocol(seeds=(0, 1, 2), results_dir=tmp), splits=splits)
 
         for name, mode, agent_class, kwargs in (
-            ("rule_based_discrete", "discrete", RuleBasedDiscrete, {}),
-            ("rule_based_continuous", "continuous", RuleBasedContinuous,
+            (RULE_BASED_DISCRETE, DISCRETE, RuleBasedDiscrete, {}),
+            (RULE_BASED_CONTINUOUS, CONTINUOUS, RuleBasedContinuous,
              {"max_power_kw": BatteryConfig().max_power_kw}),
         ):
             tuning = tune_rule_based(agent_class, splits, mode, agent_kwargs=kwargs)

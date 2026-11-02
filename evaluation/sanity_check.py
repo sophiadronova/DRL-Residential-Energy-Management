@@ -7,6 +7,7 @@ from agents.rule_based_disc import RuleBasedDiscrete
 from agents.rule_based_cont import RuleBasedContinuous
 from energy_env import EnergyData, make_env
 from energy_env.constants import (
+    DEFAULT_DATA_PATH,
     COLUMN_MAP,
     CONTINUOUS,
     DISCRETE,
@@ -104,7 +105,7 @@ def plot_sanity_check(df, title):
 
 
 def main():
-    df = pd.read_csv("data/gb_household.csv")
+    df = pd.read_csv(DEFAULT_DATA_PATH)
     train_df, val_df, test_df = split_data(df)
 
     price_col = COLUMN_MAP[PRICE_CURRENT]
