@@ -1,6 +1,10 @@
 # dataset paths
 DEFAULT_DATA_PATH = "data/gb_household.csv"
 
+# config paths
+SHARED_PATH = "configs/shared.json"
+BASELINES_PATH = "configs/algorithms/baselines.json"
+
 # observation features
 TIMESTAMP = "timestamp"
 
@@ -78,3 +82,4 @@ PPO = "ppo"
 SAC = "sac"
 
 ALGORITHMS = (BASELINES, DQN, DDQN, PPO, SAC)
+
