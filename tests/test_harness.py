@@ -17,8 +17,8 @@ from energy_env.constants import (
 )
 from energy_env.data import split_data
 from harness.baselines import as_policy
-from harness.evaluate import evaluate
-from harness.results import save_result, load_summaries
+from harness.evaluate import EvalResult, evaluate
+from harness.results import aggregate, latest_runs, save_result, load_summaries
 
 
 TOL = 1e-6
@@ -224,3 +224,36 @@ def test_harness_save_and_load(tmp_path, data_and_thresholds):
     assert len(summaries) == 2
     assert (summaries["algo"] == algo).all()
     assert (summaries["seed"] == seed).all()
+
+
+def _fake_result(cost: float) -> EvalResult:
+    """A tiny EvalResult with every metric aggregate() reports."""
+    summary = {"cost": cost, "savings_pct": 0.0, "grid_import_kwh": 1.0, "curtailed_kwh": 0.0,
+               "renewable_self_consumption": 0.5, "battery_cycles": 0.0}
+    return EvalResult(summary, pd.DataFrame({"t": [0]}))
+
+
+def test_aggregate_keeps_separate_runs_apart(tmp_path):
+    # Two runs of the same algorithm, 2 seeds each. Without run_id in the table they would be
+    # pooled into one group with n_seeds == 4 and a blended average.
+    for run_id, cost in (("20260101_000000_000001", 10.0), ("20260102_000000_000001", 20.0)):
+        for seed in (0, 1):
+            save_result(_fake_result(cost), "dqn", "val", seed, {"run_id": run_id}, tmp_path / "dqn" / run_id)
+
+    table = load_summaries(tmp_path)
+    assert set(table["run_id"]) == {"20260101_000000_000001", "20260102_000000_000001"}
+
+    agg = aggregate(table)
+    assert len(agg) == 2 and set(agg["n_seeds"]) == {2}
+    assert sorted(agg["cost_mean"]) == [10.0, 20.0]
+
+    # latest_runs keeps only the newest run of each algorithm
+    latest = latest_runs(table)
+    assert set(latest["run_id"]) == {"20260102_000000_000001"} and len(latest) == 2
+    assert aggregate(latest)["cost_mean"].iloc[0] == 20.0
+
+
+def test_run_id_falls_back_to_folder_name_for_older_results(tmp_path):
+    # results saved before run ids existed have no run_id in params; the folder name is used instead
+    save_result(_fake_result(5.0), "dqn", "val", 0, {}, tmp_path / "dqn" / "run_001")
+    assert load_summaries(tmp_path)["run_id"].tolist() == ["run_001"]
