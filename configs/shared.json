@@ -1,0 +1,19 @@
+{
+  "data_path": "data/gb_household.csv",
+  "eval_splits": ["val"],
+  "train_episode_len": 168,
+  "renewable_sources": ["solar"],
+  "optional_obs": [],
+  "battery": {
+    "capacity_kwh": 5.0,
+    "max_power_kw": 2.5,
+    "round_trip_efficiency": 0.90,
+    "soc_min": 0.10,
+    "soc_max": 0.95,
+    "initial_soc": 0.50
+  },
+  "env_kwargs": {
+    "allow_export": false
+  },
+  "results_dir": "results"
+}

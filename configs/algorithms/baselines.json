@@ -1,0 +1,16 @@
+{
+  "idle": {
+    "seeds": [0]
+  },
+  "random": {
+    "seeds": [0, 1, 2]
+  },
+  "rule_based_discrete": {
+    "seeds": [0],
+    "tune_thresholds": true
+  },
+  "rule_based_continuous": {
+    "seeds": [0],
+    "tune_thresholds": true
+  }
+}
