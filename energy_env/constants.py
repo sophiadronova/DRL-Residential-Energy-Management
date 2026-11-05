@@ -1,4 +1,9 @@
+# dataset paths
+DEFAULT_DATA_PATH = "data/gb_household.csv"
+
 # observation features
+TIMESTAMP = "timestamp"
+
 LOAD = "load"
 PRICE_CURRENT = "price_current"
 
@@ -37,4 +42,39 @@ COLUMN_MAP = {
 DISCRETE = "discrete"
 CONTINUOUS = "continuous"
 
+RULE_BASED_DISCRETE = "rule_based_discrete"
+RULE_BASED_CONTINUOUS = "rule_based_continuous"
+
 ACTION_MODES = (DISCRETE, CONTINUOUS)
+
+# battery modes
+MODE_CHARGE = "charge"
+MODE_IDLE = "idle"
+MODE_DISCHARGE = "discharge"
+
+# discrete battery actions
+ACTION_CHARGE = 0
+ACTION_IDLE = 1
+ACTION_DISCHARGE = 2
+
+# map battery modes to discrete actions
+MODE_TO_ACTION = {
+    MODE_CHARGE: ACTION_CHARGE,
+    MODE_IDLE: ACTION_IDLE,
+    MODE_DISCHARGE: ACTION_DISCHARGE,
+}
+
+TRAIN = "train"
+VAL = "val"
+TEST = "test"
+
+DATA_SPLITS = (TRAIN, VAL, TEST)
+
+# algorithm names
+BASELINES = "baselines"
+DQN = "dqn"
+DDQN = "ddqn"
+PPO = "ppo"
+SAC = "sac"
+
+ALGORITHMS = (BASELINES, DQN, DDQN, PPO, SAC)

@@ -39,9 +39,11 @@ from .constants import (
     MONTH_COS,
     DISCRETE,
     BATTERY,
+    ACTION_CHARGE,
+    ACTION_IDLE,
+    ACTION_DISCHARGE,
 )
 
-ACTION_CHARGE, ACTION_IDLE, ACTION_DISCHARGE = 0, 1, 2
 _DISCRETE_LEVEL = {ACTION_CHARGE: 1.0, ACTION_IDLE: 0.0, ACTION_DISCHARGE: -1.0}
 
 # OBS_NAMES = ("solar", "load", "soc", "price", "hour_sin", "hour_cos", "month_sin", "month_cos")

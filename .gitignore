@@ -8,3 +8,6 @@ data/*.csv
 
 # keep final cleaned household dataset
 !data/gb_household.csv
+
+# results
+/results
