@@ -3,7 +3,7 @@ DEFAULT_DATA_PATH = "data/gb_household.csv"
 
 # config paths
 SHARED_PATH = "configs/shared.json"
-ALGORITHM_PATH = "configs/algorithms"
+DQN_PATH = "configs/algorithms/dqn.json"
 BASELINES_PATH = "configs/algorithms/baselines.json"
 
 # observation features

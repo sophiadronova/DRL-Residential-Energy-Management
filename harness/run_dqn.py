@@ -8,7 +8,7 @@ from pathlib import Path
 from dataclasses import replace
 
 from agents.dqn import DQNAgent
-from energy_env.constants import DISCRETE, TRAIN, SHARED_PATH, ALGORITHM_PATH
+from energy_env.constants import DISCRETE, TRAIN, SHARED_PATH, DQN_PATH
 
 from .config import load_configs
 from .runner import run_experiment
@@ -139,7 +139,7 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config, run_dir):
 def main():
     proto, configs = load_configs(
         SHARED_PATH,
-        Path(ALGORITHM_PATH) / "dqn_tuf.json"
+        DQN_PATH
     )
 
     config = configs["dqn"]
