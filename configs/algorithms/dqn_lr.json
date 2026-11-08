@@ -1,0 +1,18 @@
+{
+  "dqn": {
+    "seeds": [0, 1, 2, 3, 4],
+    "total_timesteps": 200000,
+    "hidden_sizes": [128, 128],
+    "learning_rate": 0.0001,
+    "gamma": 0.99,
+    "batch_size": 64,
+    "replay_buffer_size": 50000,
+    "learning_starts": 1000,
+    "train_frequency": 4,
+    "target_update_frequency": 1000,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.05,
+    "epsilon_decay_steps": 50000,
+    "max_grad_norm": 10.0
+  }
+}

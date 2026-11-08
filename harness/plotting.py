@@ -62,3 +62,51 @@ def plot_validation_cost(steps, costs, idle_cost, save_path):
     fig.tight_layout()
     fig.savefig(save_path, dpi=150)
     plt.close(fig)
+
+def plot_training_rewards(steps, rewards, save_path):
+    """Plot DQN episode rewards and their moving average."""
+    smoothed = pd.Series(rewards).rolling(
+        window=50,
+        min_periods=1,
+    ).mean()
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    ax.plot(steps, rewards, alpha=0.2, label="Episode Reward")
+    ax.plot(
+        steps,
+        smoothed,
+        linewidth=2,
+        label="Moving Average (50 episodes)",
+    )
+
+    ax.set_xlabel("Training Steps")
+    ax.set_ylabel("Episode Reward")
+    ax.set_title("DQN Training Rewards")
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+    fig.tight_layout()
+    fig.savefig(save_path)
+    plt.close(fig)
+
+def plot_validation_cost(steps, costs, save_path):
+    """Plot DQN validation cost across training checkpoints."""
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    ax.plot(steps, costs, marker="o", label="DQN")
+    ax.axhline(
+        69.44,
+        linestyle="--",
+        label="Rule-Based Discrete",
+    )
+
+    ax.set_xlabel("Training Steps")
+    ax.set_ylabel("Validation Cost")
+    ax.set_title("DQN Validation Performance")
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+    fig.tight_layout()
+    fig.savefig(save_path)
+    plt.close(fig)
