@@ -3,6 +3,7 @@
 import argparse
 
 from .run_baselines import main as run_baselines
+from .run_ppo import main as run_ppo
 from energy_env.constants import BASELINES, DQN, DDQN, PPO, SAC, ALGORITHMS
 
 
@@ -22,6 +23,8 @@ def main():
 
     if args.algorithm == BASELINES:
         run_baselines()
+    elif args.algorithm == PPO:
+        run_ppo()
     else:
         raise NotImplementedError(
             f"{args.algorithm.upper()} training is not implemented yet."
