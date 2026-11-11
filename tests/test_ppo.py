@@ -10,13 +10,13 @@ import torch
 from agents.ppo import PPOAgent, compute_gae
 from energy_env.constants import CONTINUOUS, DISCRETE
 from harness import Protocol, evaluate, make_envs, run_experiment, splits_from_frame
-from harness.run_ppo import train_ppo
+from harness.run_ppo import HISTORY_COLUMNS, main, save_learning_curves, train_ppo
 
 TINY = {"n_steps": 128, "batch_size": 32, "n_epochs": 2, "hidden_sizes": [16, 16]}
 
 
 def synthetic_frame(seed=5) -> pd.DataFrame:
-    """Hourly frame with the columns of data/gb_household.csv, covering the train/val/test years."""
+    """Hourly frame using data/gb_household.csv, covering the train/val/test years."""
     rng = np.random.default_rng(seed)
     ts = pd.date_range("2016-01-01", "2019-12-31 23:00", freq="h", tz="UTC")
     hod = ts.hour.to_numpy()
@@ -33,7 +33,7 @@ def splits():
 
 
 class FixedHorizonEnv:
-    """Stub env: constant observation, reward -0.01, truncated every 3 steps (a time limit)."""
+    """Stub environment. constant observation, reward -0.01, truncated every 3 steps."""
 
     def __init__(self, obs_dim=4):
         self.obs = np.zeros(obs_dim, dtype=np.float32)
@@ -67,13 +67,12 @@ def test_gae_bootstraps_from_last_value_when_the_rollout_ends_mid_episode():
 def test_time_limit_adds_bootstrap_to_the_reward_but_still_ends_the_episode():
     agent = PPOAgent(4, 1, {"n_steps": 6, "reward_scaling": 100.0, "gamma": 0.9, "hidden_sizes": [8]})
     with torch.no_grad():
-        agent.net.critic[-1].bias.fill_(2.0)  # constant observation -> V = 2.0 everywhere
+        agent.net.critic[-1].bias.fill_(2.0)
     env = FixedHorizonEnv()
     obs, _ = env.reset()
     _, episode_costs = agent.collect_rollout(env, obs)
-    # step reward -0.01 * 100 = -1; at a time limit it gains gamma * V = 1.8 (truncation is not a real end)
     np.testing.assert_allclose(agent.buffer.rewards, [-1, -1, 0.8, -1, -1, 0.8], rtol=1e-5)
-    assert agent.buffer.dones.tolist() == [0, 0, 1, 0, 0, 1]  # but advantages are still cut there
+    assert agent.buffer.dones.tolist() == [0, 0, 1, 0, 0, 1]  
     assert episode_costs == [0.03, 0.03]
 
 
@@ -153,3 +152,44 @@ def test_training_is_reproducible_for_a_seed(splits, tmp_path):
                             proto, splits=splits)
         costs.append(df["cost"].iloc[0])
     assert costs[0] == costs[1]
+
+
+def test_training_history_has_one_row_per_update(splits):
+    envs = make_envs(splits, action_mode=CONTINUOUS)
+    history = []
+    train_ppo(envs["train"], envs["val"], 0, 128 * 4, TINY, eval_every_updates=2, log=lambda line: None,
+              history=history)
+    frame = pd.DataFrame(history)
+    assert list(frame.columns) == list(HISTORY_COLUMNS)
+    assert frame["update"].tolist() == [1, 2, 3, 4] and frame["steps"].tolist() == [128, 256, 384, 512]
+    assert frame["val_cost"].isna().tolist() == [True, False, True, False]  # validated every 2nd update
+    best = frame["best_val_cost"].dropna()
+    assert best.is_monotonic_decreasing and best.iloc[-1] == frame["val_cost"].min()
+    assert np.isfinite(frame[["policy_loss", "value_loss", "entropy", "approx_kl"]]).all().all()
+
+
+def test_learning_curves_are_saved_as_csv_and_png(tmp_path):
+    rows = [{"update": u, "steps": u * 100, "train_episode_cost": 1.0 / u,
+             "val_cost": 80.0 - u if u % 2 == 0 else float("nan"), "best_val_cost": 80.0 - u,
+             "policy_loss": 0.0, "value_loss": 0.1, "entropy": 0.5, "approx_kl": 0.001, "clip_fraction": 0.1}
+            for u in range(1, 7)]
+    png = save_learning_curves({0: rows, 1: rows}, tmp_path / "run", "ppo_demo")
+    assert png.name == "ppo_demo_learning_curves.png" and png.stat().st_size > 1000
+    for seed in (0, 1):
+        saved = pd.read_csv(tmp_path / "run" / f"ppo_demo_curve_seed{seed}.csv")
+        assert list(saved.columns) == list(HISTORY_COLUMNS) and len(saved) == 6
+
+
+def test_main_names_the_run_and_saves_its_curves_next_to_the_results(tmp_path):
+    csv = tmp_path / "household.csv"
+    synthetic_frame().to_csv(csv, index=False)
+    proto = Protocol(data_path=str(csv), results_dir=str(tmp_path / "results"))
+    settings = {**TINY, "name": "ppo_tiny", "seeds": [0], "total_timesteps": 256, "eval_every_updates": 1}
+    main(proto, {"ppo": settings})
+
+    run_dir = next((tmp_path / "results" / "ppo_tiny").iterdir())  # results are labelled by the name
+    assert (run_dir / "val_seed0_summary.json").exists()
+    assert (run_dir / "ppo_tiny_curve_seed0.csv").exists()
+    assert (run_dir / "ppo_tiny_learning_curves.png").exists()
+    saved = json.loads((run_dir / "val_seed0_summary.json").read_text())
+    assert saved["algo"] == "ppo_tiny" and "name" not in saved["params"]["algorithm_params"]
