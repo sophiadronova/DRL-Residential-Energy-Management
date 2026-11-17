@@ -4,7 +4,7 @@
     "total_timesteps": 200000,
     "hidden_sizes": [128, 128],
     "learning_rate": 0.0003,
-    "gamma": 0.97,
+    "gamma": 0.99,
     "batch_size": 64,
     "replay_buffer_size": 50000,
     "learning_starts": 1000,

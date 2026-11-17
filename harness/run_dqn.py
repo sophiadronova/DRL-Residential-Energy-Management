@@ -22,6 +22,9 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config, run_dir):
 
     run_dir.mkdir(parents=True, exist_ok=True)
 
+    seed_dir = run_dir / f"seed_{seed}"
+    seed_dir.mkdir(parents=True, exist_ok=True)
+
     agent = DQNAgent(
         obs_dim=train_env.observation_space.shape[0],
         act_dim=train_env.action_space.n,
@@ -101,40 +104,62 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config, run_dir):
                 best_step = step
                 best_state = copy.deepcopy(agent.q_network.state_dict())
 
-                torch.save(best_state, run_dir / f"dqn_best_seed_{seed}.pt")
+                torch.save(best_state, seed_dir / f"best_model.pt")
 
-    plots_dir = run_dir / "plots"
+    plots_dir = seed_dir / "plots"
     plots_dir.mkdir(parents=True, exist_ok=True)
 
     pd.DataFrame({
         "step": loss_steps,
         "loss": loss_values,
-    }).to_csv(run_dir / f"dqn_loss_seed_{seed}.csv", index=False,)
+    }).to_csv(seed_dir / f"loss.csv", index=False,)
     
     pd.DataFrame({
         "step": episode_steps,
         "episode_reward": episode_rewards,
-    }).to_csv(run_dir / f"dqn_rewards_seed_{seed}.csv", index=False)
+    }).to_csv(seed_dir / f"rewards.csv", index=False)
 
     pd.DataFrame({
         "step": validation_steps,
         "val_cost": validation_costs,
-    }).to_csv(run_dir / f"dqn_validation_seed_{seed}.csv", index=False,)
+    }).to_csv(seed_dir / f"validation.csv", index=False,)
 
-    plot_training_loss(loss_steps, loss_values, plots_dir / f"dqn_loss_seed_{seed}.png",)
-    plot_training_rewards(episode_steps, episode_rewards, plots_dir / f"dqn_rewards_seed_{seed}.png")
-    plot_validation_cost(validation_steps, validation_costs, plots_dir / f"dqn_validation_seed_{seed}.png")
+    plot_training_loss(loss_steps, loss_values, plots_dir / "loss.png")
+    plot_training_rewards(episode_steps, episode_rewards, plots_dir / "rewards.png")
+    plot_validation_cost(validation_steps, validation_costs, plots_dir / "validation.png")
 
 
     if best_state is not None:
         agent.q_network.load_state_dict(best_state)
         print(
             f"Seed {seed} | Best validation cost: "
-            f"${best_val_cost:.3f} at step {best_step}"
+            f"{best_val_cost:.3f} at step {best_step}"
         )
 
     return agent.policy
 
+def save_aggregate_summary(results, run_dir, split="val"):
+    """Save mean and std of evaluation metrics across seeds."""
+
+    if "split" in results.columns:
+        results = results[results["split"] == split]
+
+    numeric = results.select_dtypes(include="number")
+    numeric = numeric.drop(columns=["seed"], errors="ignore")
+
+    summary = (
+        numeric.agg(["mean", "std"])
+        .T
+        .rename_axis("metric")
+        .reset_index()
+    )
+
+    summary.to_csv(
+        run_dir / f"{split}_summary.csv",
+        index=False,
+    )
+
+    return summary
 
 def main():
     proto, configs = load_configs(
@@ -153,14 +178,22 @@ def main():
 
     splits = load_splits(proto.data_path, proto.data_config(),)
 
+    run_dir_path = None
     def train_fn(train_env, val_env, seed, total_timesteps, run_dir):
+        nonlocal run_dir_path
+
+        if run_dir_path is None:
+            run_dir_path = Path(run_dir)
+        elif run_dir_path != Path(run_dir):
+            raise ValueError("Expected all seeds to share one run directory.")
+        
         return train_dqn(
             train_env,
             val_env,
             seed,
             total_timesteps,
             config,
-            run_dir,
+            Path(run_dir),
         )
 
     results = run_experiment(
@@ -173,9 +206,20 @@ def main():
 
     print(results.round(3).to_string(index=False))
 
+    if run_dir_path is None:
+        raise RuntimeError("No training run directory was created.")
+
+    summary = save_aggregate_summary(
+        results,
+        run_dir_path,
+        split="val",
+    )
+
+    cost_summary = summary.set_index("metric").loc["cost"]
+
     print("\nValidation cost across seeds:")
-    print(f"Mean: ${results['cost'].mean():.3f}")
-    print(f"Std:  ${results['cost'].std():.3f}")
+    print(f"Mean: {cost_summary['mean']:.3f}")
+    print(f"Std:  {cost_summary['std']:.3f}")
 
 
 if __name__ == "__main__":
