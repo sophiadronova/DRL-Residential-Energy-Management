@@ -22,6 +22,9 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config, run_dir):
 
     run_dir.mkdir(parents=True, exist_ok=True)
 
+    best_models_dir = run_dir / "best_models"
+    best_models_dir.mkdir(parents=True, exist_ok=True)
+
     seed_dir = run_dir / f"seed_{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
 
@@ -104,10 +107,7 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config, run_dir):
                 best_step = step
                 best_state = copy.deepcopy(agent.q_network.state_dict())
 
-                torch.save(best_state, seed_dir / f"best_model.pt")
-
-    plots_dir = seed_dir / "plots"
-    plots_dir.mkdir(parents=True, exist_ok=True)
+                torch.save(best_state, best_models_dir / f"best_model_seed_{seed}.pt")
 
     pd.DataFrame({
         "step": loss_steps,
@@ -124,9 +124,9 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config, run_dir):
         "val_cost": validation_costs,
     }).to_csv(seed_dir / f"validation.csv", index=False,)
 
-    plot_training_loss(loss_steps, loss_values, plots_dir / "loss.png")
-    plot_training_rewards(episode_steps, episode_rewards, plots_dir / "rewards.png")
-    plot_validation_cost(validation_steps, validation_costs, plots_dir / "validation.png")
+    plot_training_loss(loss_steps, loss_values, seed_dir / "loss.png")
+    plot_training_rewards(episode_steps, episode_rewards, seed_dir / "rewards.png")
+    plot_validation_cost(validation_steps, validation_costs, seed_dir / "validation.png")
 
 
     if best_state is not None:
@@ -160,6 +160,71 @@ def save_aggregate_summary(results, run_dir, split="val"):
     )
 
     return summary
+
+def save_learning_curves(run_dir, seeds, name="dqn"):
+    """Save combined DQN learning curves"""
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    run_dir = Path(run_dir)
+    frames = {}
+
+    for seed in seeds:
+        seed_dir = run_dir / f"seed_{seed}"
+        rewards = pd.read_csv(seed_dir / "rewards.csv")
+        validation = pd.read_csv(seed_dir / "validation.csv")
+
+        # convert negative episode reward to training cost.
+        # and average cost over previous 50 training episodes to reduce noise
+        rewards["train_episode_cost"] = (
+            -rewards["episode_reward"]
+        ).rolling(window=50, min_periods=1).mean()
+
+        # combine training costs and validation costs by step.
+        frame = pd.merge(
+            rewards[["step", "train_episode_cost"]],
+            validation[["step", "val_cost"]],
+            on="step",
+            how="outer",
+        ).sort_values("step")
+
+        frames[seed] = frame
+
+    ink, muted, grid, line = "#1f2937", "#6b7280", "#e5e7eb", "#2563eb"
+    panels = (("val_cost", "Validation cost (full year, GBP)"),
+              ("train_episode_cost", "Training cost per episode (one week, GBP)"))
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4), dpi=150)
+
+    for ax, (column, title) in zip(axes, panels):
+        for frame in frames.values():
+            data = frame.dropna(subset=[column])
+            ax.plot(data["step"], data[column], color=line, alpha=0.28, linewidth=1)
+
+        combined = pd.concat(frames.values()).dropna(subset=[column])
+        mean = combined.groupby("step")[column].mean()
+
+        ax.plot(mean.index, mean.values, color=line, linewidth=1.8)
+        ax.text(0.99, 0.98, f"bold = mean of {len(frames)} seeds, faint = each seed", transform=ax.transAxes,
+                ha="right", va="top", fontsize=8, color=muted)
+        ax.set_title(title, loc="left", fontsize=10, color=ink)
+        ax.set_xlabel("environment steps", fontsize=9, color=muted)
+        ax.grid(axis="y", color=grid, linewidth=0.8)
+        ax.set_axisbelow(True)
+        ax.tick_params(colors=muted, labelsize=8, length=0)
+
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.spines["bottom"].set_color(grid)
+
+    fig.suptitle(f"{name}: learning curves", x=0.01, ha="left", fontsize=12, color=ink)
+    fig.tight_layout()
+    path = run_dir / f"{name}_learning_curves.png"
+    fig.savefig(path)
+    plt.close(fig)
+
+    return path
 
 def main():
     proto, configs = load_configs(
@@ -203,6 +268,9 @@ def main():
         params=config,
         splits=splits,
     )
+
+    plot_path = save_learning_curves(run_dir_path, proto.seeds,)
+    print(f"Learning curves saved to {plot_path.parent}")
 
     print(results.round(3).to_string(index=False))
 
