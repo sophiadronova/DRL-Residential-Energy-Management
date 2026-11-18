@@ -10,7 +10,7 @@ import torch
 from agents.ppo import PPOAgent, compute_gae
 from energy_env.constants import CONTINUOUS, DISCRETE
 from harness import Protocol, evaluate, make_envs, run_experiment, splits_from_frame
-from harness.run_ppo import HISTORY_COLUMNS, main, save_learning_curves, train_ppo
+from harness.run_ppo import HISTORY_COLUMNS, load_policy, main, save_checkpoint, save_learning_curves, train_ppo
 
 TINY = {"n_steps": 128, "batch_size": 32, "n_epochs": 2, "hidden_sizes": [16, 16]}
 
@@ -132,6 +132,20 @@ def test_returned_policy_is_the_best_validation_checkpoint(splits):
     assert val_cost == pytest.approx(best_logged, abs=0.01)
 
 
+def test_checkpoint_reloads_to_the_same_best_policy(splits, tmp_path):
+    envs = make_envs(splits, action_mode=CONTINUOUS)
+    checkpoint = {}
+    policy = train_ppo(envs["train"], envs["val"], 2, 128 * 4, TINY, eval_every_updates=1, log=lambda line: None,
+                       checkpoint=checkpoint)
+    assert checkpoint["seed"] == 2 and checkpoint["best_step"] in (128, 256, 384, 512)
+    path = save_checkpoint(checkpoint, tmp_path / "ckpt" / "ppo_seed2.pt")
+    reloaded = load_policy(path)
+    obs, _ = envs["val"].reset(seed=0)
+    assert np.allclose(policy(obs, envs["val"]), reloaded(obs, envs["val"]))
+    val_cost = evaluate(envs["val"], reloaded, with_baseline=False).summary["cost"]
+    assert val_cost == pytest.approx(checkpoint["best_val_cost"], abs=0.01)
+
+
 def test_ppo_runs_end_to_end_through_the_harness_and_saves_its_settings(splits, tmp_path):
     proto = Protocol(seeds=(0,), total_timesteps=256, action_mode=CONTINUOUS, results_dir=str(tmp_path))
     df = run_experiment("ppo", lambda tr, va, seed, steps: train_ppo(tr, va, seed, steps, TINY, 1),
@@ -191,5 +205,6 @@ def test_main_names_the_run_and_saves_its_curves_next_to_the_results(tmp_path):
     assert (run_dir / "val_seed0_summary.json").exists()
     assert (run_dir / "ppo_tiny_curve_seed0.csv").exists()
     assert (run_dir / "ppo_tiny_learning_curves.png").exists()
+    assert (run_dir / "checkpoints" / "ppo_tiny_seed0.pt").exists()
     saved = json.loads((run_dir / "val_seed0_summary.json").read_text())
     assert saved["algo"] == "ppo_tiny" and "name" not in saved["params"]["algorithm_params"]

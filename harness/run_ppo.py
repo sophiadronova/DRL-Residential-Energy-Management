@@ -1,6 +1,8 @@
 """Each run saves its learning curves next to its results:
     results/<name>/<run_id>/<name>_curve_seed<N>.csv  
     results/<name>/<run_id>/<name>_learning_curves.png
+    and the best-on-validation model of every seed:
+    results/<name>/<run_id>/checkpoints/<name>_seed<N>.pt   (reload with load_policy)
 
     python -m harness ppo --config configs/algorithms/<your file>.json
 """
@@ -11,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import torch
 
 from agents.ppo import PPOAgent
 from energy_env.constants import CONTINUOUS, PPO, PPO_PATH, SHARED_PATH
@@ -26,11 +29,12 @@ HISTORY_COLUMNS = ("update", "steps", "train_episode_cost", "val_cost", "best_va
 
 
 def train_ppo(train_env, val_env, seed, total_timesteps, config, eval_every_updates=5, log=print,
-              history=None):
+              history=None, checkpoint=None):
     """Train one PPO agent and return its best-on-validation deterministic policy.
 
     If `history` is a list, one dict per update is appended to it (columns: HISTORY_COLUMNS).
     val_cost is only measured every eval_every_updates updates and is NaN in between.
+    If `checkpoint` is a dict, it is filled with the best-on-validation model (see save_checkpoint).
     """
     if train_env.cfg.action_mode != CONTINUOUS:
         raise ValueError("PPO uses the continuous action space; set action_mode to 'continuous'")
@@ -40,7 +44,7 @@ def train_ppo(train_env, val_env, seed, total_timesteps, config, eval_every_upda
     n_updates = max(1, total_timesteps // n_steps)
 
     obs, _ = train_env.reset(seed=seed)
-    best_cost, best_state = float("inf"), agent.state_dict()
+    best_cost, best_state, best_step = float("inf"), agent.state_dict(), 0
     for update in range(1, n_updates + 1):
         agent.set_progress((update - 1) / n_updates)
         obs, episode_costs = agent.collect_rollout(train_env, obs)
@@ -51,7 +55,7 @@ def train_ppo(train_env, val_env, seed, total_timesteps, config, eval_every_upda
         if update % eval_every_updates == 0 or update == n_updates:
             val_cost = evaluate(val_env, agent.policy, seed=seed, with_baseline=False).summary["cost"]
             if val_cost < best_cost:
-                best_cost, best_state = val_cost, agent.state_dict()
+                best_cost, best_state, best_step = val_cost, agent.state_dict(), update * n_steps
             log(f"[ppo seed {seed}] update {update}/{n_updates} steps {update * n_steps} "
                 f"train week cost {train_cost:.3f} | val cost {val_cost:.2f} (best {best_cost:.2f}) | "
                 f"entropy {stats['entropy']:.3f} kl {stats['approx_kl']:.4f}")
@@ -63,6 +67,27 @@ def train_ppo(train_env, val_env, seed, total_timesteps, config, eval_every_upda
                             **stats})
 
     agent.load_state_dict(best_state)
+    if checkpoint is not None:
+        checkpoint.update({"algo": PPO, "seed": seed, "obs_dim": agent.obs_dim, "act_dim": agent.act_dim,
+                           "config": dict(agent.cfg), "best_val_cost": float(best_cost),
+                           "best_step": int(best_step), "state_dict": best_state})
+    return agent.policy
+
+
+def save_checkpoint(checkpoint: dict, path) -> Path:
+    """Write one seed's best-on-validation model: the weights, the settings needed to rebuild the
+    agent, and the validation cost and training step it was picked at."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(checkpoint, path)
+    return path
+
+
+def load_policy(path):
+    """Rebuild the deterministic policy(obs, env) the harness evaluates from a saved checkpoint."""
+    checkpoint = torch.load(path, weights_only=True)
+    agent = PPOAgent(checkpoint["obs_dim"], checkpoint["act_dim"], checkpoint["config"])
+    agent.load_state_dict(checkpoint["state_dict"])
     return agent.policy
 
 
@@ -124,19 +149,24 @@ def main(proto=None, algorithm_config=None, config_path=None):
 
     splits = load_splits(proto.data_path, proto.data_config())
     histories: dict[int, list] = {}
+    checkpoints: dict[int, dict] = {}
 
     def train_fn(train_env, val_env, seed, steps):
-        histories[seed] = []
-        return train_ppo(train_env, val_env, seed, steps, settings, eval_every, history=histories[seed])
+        histories[seed], checkpoints[seed] = [], {}
+        return train_ppo(train_env, val_env, seed, steps, settings, eval_every, history=histories[seed],
+                         checkpoint=checkpoints[seed])
 
     results = run_experiment(name, train_fn, proto, params={**settings, "eval_every_updates": eval_every},
                              splits=splits)
 
     run_dir = Path(proto.results_dir) / name / results["run_id"].iloc[0]
     plot_path = save_learning_curves(histories, run_dir, name)
+    for seed, checkpoint in checkpoints.items():
+        save_checkpoint(checkpoint, run_dir / "checkpoints" / f"{name}_seed{seed}.pt")
     pd.set_option("display.width", 200)
     print(aggregate(results).round(3).to_string(index=False))
     print(f"learning curves saved to {plot_path.parent}")
+    print(f"best-on-validation models saved to {run_dir / 'checkpoints'}")
 
 
 if __name__ == "__main__":
