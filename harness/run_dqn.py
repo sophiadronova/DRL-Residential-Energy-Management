@@ -8,7 +8,7 @@ from pathlib import Path
 from dataclasses import replace
 
 from agents.dqn import DQNAgent
-from energy_env.constants import DISCRETE, TRAIN, SHARED_PATH, DQN_PATH
+from energy_env.constants import DISCRETE, TRAIN, SHARED_PATH, DQN_PATH, DQN
 
 from .config import load_configs
 from .runner import run_experiment
@@ -17,7 +17,8 @@ from .plotting import plot_training_loss, plot_training_rewards, plot_validation
 from .evaluate import evaluate
 
 
-def train_dqn(train_env, val_env, seed, total_timesteps, config, run_dir):
+def train_dqn(train_env, val_env, seed, total_timesteps, config,
+              run_dir, agent_class=DQNAgent, algo=DQN):
     """Train DQN and return a greedy evaluation policy."""
 
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -28,7 +29,7 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config, run_dir):
     seed_dir = run_dir / f"seed_{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
 
-    agent = DQNAgent(
+    agent = agent_class(
         obs_dim=train_env.observation_space.shape[0],
         act_dim=train_env.action_space.n,
         config=config,
@@ -161,7 +162,7 @@ def save_aggregate_summary(results, run_dir, split="val"):
 
     return summary
 
-def save_learning_curves(run_dir, seeds, name="dqn"):
+def save_learning_curves(run_dir, seeds, name=DQN):
     """Save combined DQN learning curves"""
 
     import matplotlib
@@ -232,7 +233,7 @@ def main():
         DQN_PATH
     )
 
-    config = configs["dqn"]
+    config = configs[DQN]
 
     proto = replace(
         proto,
@@ -262,7 +263,7 @@ def main():
         )
 
     results = run_experiment(
-        algo="dqn",
+        algo=DQN,
         train_fn=train_fn,
         protocol=proto,
         params=config,
