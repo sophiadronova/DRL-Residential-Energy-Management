@@ -61,7 +61,7 @@ def run_experiment(algo: str, train_fn, protocol: Protocol | None = None, params
         set_seed(seed)
         envs = make_envs(splits, action_mode=proto.action_mode,
                          train_episode_len=proto.train_episode_len, **env_kwargs)
-        policy = train_fn(envs[TRAIN], envs[VAL], seed, proto.total_timesteps)
+        policy = train_fn(envs[TRAIN], envs[VAL], seed, proto.total_timesteps, run_dir)
         run_params = {
             "run_id": run_id,
             "total_timesteps": proto.total_timesteps,
@@ -84,4 +84,4 @@ def run_experiment(algo: str, train_fn, protocol: Protocol | None = None, params
 
 def run_baseline(name: str, policy_factory, protocol: Protocol | None = None, params: dict | None = None,
                  splits: Splits | None = None) -> pd.DataFrame:
-    return run_experiment(name, lambda tr, va, seed, steps: policy_factory(seed), protocol, params, splits)
+    return run_experiment(name, lambda tr, va, seed, steps, run_dir: policy_factory(seed), protocol, params, splits)
