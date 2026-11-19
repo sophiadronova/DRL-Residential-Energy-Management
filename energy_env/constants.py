@@ -6,6 +6,7 @@ SHARED_PATH = "configs/shared.json"
 DQN_PATH = "configs/algorithms/dqn.json"
 DDQN_PATH = "configs/algorithms/ddqn.json"
 BASELINES_PATH = "configs/algorithms/baselines.json"
+PPO_PATH = "configs/algorithms/ppo.json"
 
 # observation features
 TIMESTAMP = "timestamp"
