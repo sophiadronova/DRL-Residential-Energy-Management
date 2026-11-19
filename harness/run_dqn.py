@@ -10,6 +10,7 @@ from dataclasses import replace
 from agents.dqn import DQNAgent
 from energy_env.constants import DISCRETE, TRAIN, SHARED_PATH, DQN_PATH, DQN
 
+from .checkpoints import checkpoint_path, save_checkpoint
 from .config import load_configs
 from .runner import run_experiment
 from .splits import load_splits
@@ -119,10 +120,7 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config,
                     "state_dict": best_state,
                 }
 
-                torch.save(
-                    checkpoint,
-                    checkpoints_dir / f"{algo}_seed{seed}.pt",
-                )
+                save_checkpoint(checkpoint, checkpoint_path(run_dir, algo, seed))
 
     pd.DataFrame({
         "step": loss_steps,
