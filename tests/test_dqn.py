@@ -78,7 +78,7 @@ def test_dqn_update(dqn_config):
         state = np.random.rand(8)
         next_state = np.random.rand(8)
 
-        agent.store_transition(
+        agent.memorize(
             state,
             i % 3,
             -0.1,

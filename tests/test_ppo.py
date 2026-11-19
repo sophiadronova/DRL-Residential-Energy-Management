@@ -148,7 +148,7 @@ def test_checkpoint_reloads_to_the_same_best_policy(splits, tmp_path):
 
 def test_ppo_runs_end_to_end_through_the_harness_and_saves_its_settings(splits, tmp_path):
     proto = Protocol(seeds=(0,), total_timesteps=256, action_mode=CONTINUOUS, results_dir=str(tmp_path))
-    df = run_experiment("ppo", lambda tr, va, seed, steps: train_ppo(tr, va, seed, steps, TINY, 1),
+    df = run_experiment("ppo", lambda tr, va, seed, steps, run_dir: train_ppo(tr, va, seed, steps, TINY, 1),
                         proto, params=TINY, splits=splits)
     assert df["algo"].tolist() == ["ppo"] and df["split"].tolist() == ["val"]
     assert np.isfinite(df["cost"]).all() and np.isfinite(df["savings_pct"]).all()
@@ -162,7 +162,7 @@ def test_training_is_reproducible_for_a_seed(splits, tmp_path):
     for run in ("a", "b"):
         proto = Protocol(seeds=(3,), total_timesteps=256, action_mode=CONTINUOUS,
                          results_dir=str(tmp_path / run))
-        df = run_experiment("ppo", lambda tr, va, seed, steps: train_ppo(tr, va, seed, steps, TINY, 1),
+        df = run_experiment("ppo", lambda tr, va, seed, steps, run_dir: train_ppo(tr, va, seed, steps, TINY, 1),
                             proto, splits=splits)
         costs.append(df["cost"].iloc[0])
     assert costs[0] == costs[1]

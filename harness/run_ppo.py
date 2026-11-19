@@ -151,7 +151,7 @@ def main(proto=None, algorithm_config=None, config_path=None):
     histories: dict[int, list] = {}
     checkpoints: dict[int, dict] = {}
 
-    def train_fn(train_env, val_env, seed, steps):
+    def train_fn(train_env, val_env, seed, steps, run_dir):
         histories[seed], checkpoints[seed] = [], {}
         return train_ppo(train_env, val_env, seed, steps, settings, eval_every, history=histories[seed],
                          checkpoint=checkpoints[seed])
