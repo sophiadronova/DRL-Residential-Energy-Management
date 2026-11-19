@@ -4,6 +4,7 @@ import argparse
 
 from .run_baselines import main as run_baselines
 from .run_dqn import main as run_dqn
+from .run_ppo import main as run_ppo
 from energy_env.constants import BASELINES, DQN, DDQN, PPO, SAC, ALGORITHMS
 
 
@@ -19,12 +20,21 @@ def main():
         help="Algorithm or experiment to run",
     )
 
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="algorithm settings file to use instead of the default one in configs/algorithms/ "
+             "(currently used by ppo)",
+    )
+
     args = parser.parse_args()
 
     if args.algorithm == BASELINES:
         run_baselines()
     elif args.algorithm == DQN:
         run_dqn()
+    elif args.algorithm == PPO:
+        run_ppo(config_path=args.config)
     else:
         raise NotImplementedError(
             f"{args.algorithm.upper()} training is not implemented yet."
