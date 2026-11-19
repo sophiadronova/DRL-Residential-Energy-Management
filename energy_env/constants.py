@@ -4,6 +4,7 @@ DEFAULT_DATA_PATH = "data/gb_household.csv"
 # config paths
 SHARED_PATH = "configs/shared.json"
 BASELINES_PATH = "configs/algorithms/baselines.json"
+PPO_PATH = "configs/algorithms/ppo.json"
 
 # observation features
 TIMESTAMP = "timestamp"

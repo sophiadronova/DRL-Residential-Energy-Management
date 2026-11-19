@@ -1,0 +1,21 @@
+{
+  "ppo": {
+    "seeds": [0, 1, 2, 3, 4],
+    "total_timesteps": 200000,
+    "hidden_sizes": [64, 64],
+    "learning_rate": 0.001,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "n_steps": 1024,
+    "n_epochs": 10,
+    "batch_size": 64,
+    "ent_coef": 0.0,
+    "vf_coef": 0.5,
+    "max_grad_norm": 0.5,
+    "log_std_init": -0.5,
+    "reward_scaling": 100.0,
+    "anneal_lr": true,
+    "eval_every_updates": 5
+  }
+}
