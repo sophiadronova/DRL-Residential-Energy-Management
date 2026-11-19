@@ -23,8 +23,8 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config,
 
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    best_models_dir = run_dir / "best_models"
-    best_models_dir.mkdir(parents=True, exist_ok=True)
+    checkpoints_dir = run_dir / "checkpoints"
+    checkpoints_dir.mkdir(parents=True, exist_ok=True)
 
     seed_dir = run_dir / f"seed_{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
@@ -108,7 +108,21 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config,
                 best_step = step
                 best_state = copy.deepcopy(agent.q_network.state_dict())
 
-                torch.save(best_state, best_models_dir / f"best_model_seed_{seed}.pt")
+                checkpoint = {
+                    "algo": str(algo),
+                    "seed": int(seed),
+                    "obs_dim": int(train_env.observation_space.shape[0]),
+                    "act_dim": int(train_env.action_space.n),
+                    "config": config.copy(),
+                    "best_val_cost": float(best_val_cost),
+                    "best_step": int(best_step),
+                    "state_dict": best_state,
+                }
+
+                torch.save(
+                    checkpoint,
+                    checkpoints_dir / f"{algo}_seed{seed}.pt",
+                )
 
     pd.DataFrame({
         "step": loss_steps,
