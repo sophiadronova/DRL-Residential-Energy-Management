@@ -1,16 +1,10 @@
+
 import matplotlib.pyplot as plt
 import pandas as pd
 
 
-def plot_training_loss(steps, losses, save_path):
-    """Plot DQN TD loss and its moving average."""
-    smoothed = pd.Series(losses).rolling(
-        window=200,
-        min_periods=1,
-    ).mean()
-
-    fig, ax = plt.subplots(figsize=(10, 5))
-
+def plot_training_loss(steps, losses, save_path, algo="DQN"):
+    """Plot training loss and its moving average."""
     # log scale cannot display zero or negative values so we can filter them
     loss_series = pd.Series(losses, dtype=float)
     loss_series = loss_series.where(loss_series > 0)
@@ -18,6 +12,8 @@ def plot_training_loss(steps, losses, save_path):
         window=200,
         min_periods=1,
     ).mean()
+
+    fig, ax = plt.subplots(figsize=(10, 5))
 
     ax.plot(steps, loss_series, alpha=0.2, label="TD Loss")
     ax.plot(steps, smoothed, linewidth=2, label="Moving Average (200 updates)")
@@ -27,7 +23,7 @@ def plot_training_loss(steps, losses, save_path):
 
     ax.set_xlabel("Training Steps")
     ax.set_ylabel("TD Loss")
-    ax.set_title("DQN Training Loss")
+    ax.set_title(f"{algo.upper()} Training Loss")
     ax.grid(alpha=0.3)
     ax.legend()
 
@@ -35,36 +31,9 @@ def plot_training_loss(steps, losses, save_path):
     fig.savefig(save_path, dpi=150)
     plt.close(fig)
 
-def plot_validation_cost(steps, costs, idle_cost, save_path):
-    """Plot validation electricity cost over training steps."""
-    fig, ax = plt.subplots(figsize=(10, 5))
 
-    ax.plot(
-        steps,
-        costs,
-        marker="o",
-        label="DQN Validation Cost",
-    )
-
-    ax.axhline(
-        idle_cost,
-        color="gray",
-        linestyle="--",
-        label="Idle Baseline",
-    )
-
-    ax.set_xlabel("Training Steps")
-    ax.set_ylabel("Validation Electricity Cost")
-    ax.set_title("DQN Validation Learning Curve")
-    ax.grid(alpha=0.3)
-    ax.legend()
-
-    fig.tight_layout()
-    fig.savefig(save_path, dpi=150)
-    plt.close(fig)
-
-def plot_training_rewards(steps, rewards, save_path):
-    """Plot DQN episode rewards and their moving average."""
+def plot_training_rewards(steps, rewards, save_path, algo="DQN"):
+    """Plot episode rewards and their moving average."""
     smoothed = pd.Series(rewards).rolling(
         window=50,
         min_periods=1,
@@ -82,7 +51,7 @@ def plot_training_rewards(steps, rewards, save_path):
 
     ax.set_xlabel("Training Steps")
     ax.set_ylabel("Episode Reward")
-    ax.set_title("DQN Training Rewards")
+    ax.set_title(f"{algo.upper()} Training Rewards")
     ax.grid(alpha=0.3)
     ax.legend()
 
@@ -90,23 +59,72 @@ def plot_training_rewards(steps, rewards, save_path):
     fig.savefig(save_path)
     plt.close(fig)
 
-def plot_validation_cost(steps, costs, save_path):
-    """Plot DQN validation cost across training checkpoints."""
+
+def plot_validation_cost(steps, costs, save_path, algo="DQN", baseline_cost=None, baseline_name=None):
+    """Plot validation cost across training checkpoints."""
     fig, ax = plt.subplots(figsize=(10, 5))
 
-    ax.plot(steps, costs, marker="o", label="DQN")
-    ax.axhline(
-        69.44,
-        linestyle="--",
-        label="Rule-Based Discrete",
-    )
+    ax.plot(steps, costs, marker="o", label=algo.upper())
+
+    if baseline_cost is not None:
+        ax.axhline(
+            baseline_cost,
+            linestyle="--",
+            label=baseline_name or "Baseline",
+        )
 
     ax.set_xlabel("Training Steps")
     ax.set_ylabel("Validation Cost")
-    ax.set_title("DQN Validation Performance")
+    ax.set_title(f"{algo.upper()} Validation Performance")
     ax.grid(alpha=0.3)
     ax.legend()
 
     fig.tight_layout()
     fig.savefig(save_path)
+    plt.close(fig)
+
+
+
+def plot_sac_losses(steps, q1_losses, q2_losses, actor_losses, save_path):
+    """Plot SAC critic and actor training losses."""
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+
+    q1_smoothed = pd.Series(q1_losses).rolling(
+        window=200, min_periods=1
+    ).mean()
+
+    q2_smoothed = pd.Series(q2_losses).rolling(
+        window=200, min_periods=1
+    ).mean()
+
+    actor_smoothed = pd.Series(actor_losses).rolling(
+        window=200, min_periods=1
+    ).mean()
+
+    axes[0].plot(steps, q1_losses, alpha=0.15, label="Q1 Loss")
+    axes[0].plot(steps, q2_losses, alpha=0.15, label="Q2 Loss")
+    axes[0].plot(steps, q1_smoothed, linewidth=2, label="Q1 Moving Average")
+    axes[0].plot(steps, q2_smoothed, linewidth=2, label="Q2 Moving Average")
+
+    axes[0].set_xlabel("Training Steps")
+    axes[0].set_ylabel("Critic Loss")
+    axes[0].set_title("SAC Critic Losses")
+    axes[0].grid(alpha=0.3)
+    axes[0].legend()
+
+    axes[1].plot(steps, actor_losses, alpha=0.2, label="Actor Loss")
+    axes[1].plot(
+        steps, actor_smoothed,
+        linewidth=2,
+        label="Moving Average (200 updates)",
+    )
+
+    axes[1].set_xlabel("Training Steps")
+    axes[1].set_ylabel("Actor Loss")
+    axes[1].set_title("SAC Actor Loss")
+    axes[1].grid(alpha=0.3)
+    axes[1].legend()
+
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=150)
     plt.close(fig)

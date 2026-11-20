@@ -1,0 +1,17 @@
+{
+  "sac": {
+    "seeds": [0, 1, 2, 3, 4],
+    "total_timesteps": 200000,
+    "hidden_sizes": [256, 256],
+    "learning_rate": 0.0003,
+    "gamma": 0.99,
+    "tau": 0.005,
+    "batch_size": 256,
+    "buffer_size": 100000,
+    "learning_starts": 1000,
+    "alpha": 0.2,
+    "auto_entropy_tuning": true,
+    "reward_scaling": 100.0,
+    "eval_frequency": 20000
+  }
+}

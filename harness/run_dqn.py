@@ -139,9 +139,9 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config,
         "val_cost": validation_costs,
     }).to_csv(seed_dir / f"validation.csv", index=False,)
 
-    plot_training_loss(loss_steps, loss_values, seed_dir / "loss.png")
-    plot_training_rewards(episode_steps, episode_rewards, seed_dir / "rewards.png")
-    plot_validation_cost(validation_steps, validation_costs, seed_dir / "validation.png")
+    plot_training_loss(loss_steps, loss_values, seed_dir / "loss.png", algo=algo)
+    plot_training_rewards(episode_steps, episode_rewards, seed_dir / "rewards.png", algo=algo)
+    plot_validation_cost(validation_steps, validation_costs, seed_dir / "validation.png", algo=algo)
 
 
     if best_state is not None:
