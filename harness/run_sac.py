@@ -10,6 +10,7 @@ from dataclasses import replace
 from agents.sac import SACAgent
 from energy_env.constants import CONTINUOUS, SHARED_PATH, SAC_PATH, SAC
 
+from .checkpoints import checkpoint_path, save_checkpoint
 from .config import load_configs
 from .runner import run_experiment
 from .splits import load_splits
@@ -22,9 +23,6 @@ def train_sac(train_env, val_env, seed, total_timesteps, config, run_dir):
     """Train SAC and return a deterministic evaluation policy."""
 
     run_dir.mkdir(parents=True, exist_ok=True)
-
-    checkpoints_dir = run_dir / "checkpoints"
-    checkpoints_dir.mkdir(parents=True, exist_ok=True)
 
     seed_dir = run_dir / f"seed_{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
@@ -126,10 +124,7 @@ def train_sac(train_env, val_env, seed, total_timesteps, config, run_dir):
                     "state_dict": best_state,
                 }
 
-                torch.save(
-                    checkpoint,
-                    checkpoints_dir / f"{SAC}_seed{seed}.pt",
-                )
+                save_checkpoint(checkpoint, checkpoint_path(run_dir, SAC, seed))
 
             print(
                 f"Seed {seed} | Step {step}/{total_timesteps} | "

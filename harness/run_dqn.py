@@ -24,9 +24,6 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config,
 
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    checkpoints_dir = run_dir / "checkpoints"
-    checkpoints_dir.mkdir(parents=True, exist_ok=True)
-
     seed_dir = run_dir / f"seed_{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
 
@@ -121,6 +118,12 @@ def train_dqn(train_env, val_env, seed, total_timesteps, config,
                 }
 
                 save_checkpoint(checkpoint, checkpoint_path(run_dir, algo, seed))
+                
+            print(
+                f"Seed {seed} | Step {step}/{total_timesteps} | "
+                f"Val cost {val_cost:.3f} | "
+                f"Best {best_val_cost:.3f}"
+            )
 
     pd.DataFrame({
         "step": loss_steps,
