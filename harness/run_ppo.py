@@ -2,7 +2,7 @@
     results/<name>/<run_id>/<name>_curve_seed<N>.csv  
     results/<name>/<run_id>/<name>_learning_curves.png
     and the best-on-validation model of every seed:
-    results/<name>/<run_id>/checkpoints/<name>_seed<N>.pt   (reload with load_policy)
+    results/<name>/<run_id>/checkpoints/<name>_seed<N>.pt   (reload with harness.checkpoints.load_policy)
 
     python -m harness ppo --config configs/algorithms/<your file>.json
 """
@@ -19,6 +19,7 @@ from agents.ppo import PPOAgent
 from energy_env.constants import CONTINUOUS, PPO, PPO_PATH, SHARED_PATH
 
 from .config import load_configs
+from .checkpoints import checkpoint_path, save_checkpoint
 from .evaluate import evaluate
 from .results import aggregate
 from .runner import run_experiment
@@ -71,23 +72,6 @@ def train_ppo(train_env, val_env, seed, total_timesteps, config, eval_every_upda
         checkpoint.update({"algo": PPO, "seed": seed, "obs_dim": agent.obs_dim, "act_dim": agent.act_dim,
                            "config": dict(agent.cfg), "best_val_cost": float(best_cost),
                            "best_step": int(best_step), "state_dict": best_state})
-    return agent.policy
-
-
-def save_checkpoint(checkpoint: dict, path) -> Path:
-    """Write one seed's best-on-validation model: the weights, the settings needed to rebuild the
-    agent, and the validation cost and training step it was picked at."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(checkpoint, path)
-    return path
-
-
-def load_policy(path):
-    """Rebuild the deterministic policy(obs, env) the harness evaluates from a saved checkpoint."""
-    checkpoint = torch.load(path, weights_only=True)
-    agent = PPOAgent(checkpoint["obs_dim"], checkpoint["act_dim"], checkpoint["config"])
-    agent.load_state_dict(checkpoint["state_dict"])
     return agent.policy
 
 
@@ -162,7 +146,7 @@ def main(proto=None, algorithm_config=None, config_path=None):
     run_dir = Path(proto.results_dir) / name / results["run_id"].iloc[0]
     plot_path = save_learning_curves(histories, run_dir, name)
     for seed, checkpoint in checkpoints.items():
-        save_checkpoint(checkpoint, run_dir / "checkpoints" / f"{name}_seed{seed}.pt")
+        save_checkpoint(checkpoint, checkpoint_path(run_dir, name, seed))
     pd.set_option("display.width", 200)
     print(aggregate(results).round(3).to_string(index=False))
     print(f"learning curves saved to {plot_path.parent}")

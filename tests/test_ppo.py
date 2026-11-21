@@ -10,7 +10,8 @@ import torch
 from agents.ppo import PPOAgent, compute_gae
 from energy_env.constants import CONTINUOUS, DISCRETE
 from harness import Protocol, evaluate, make_envs, run_experiment, splits_from_frame
-from harness.run_ppo import HISTORY_COLUMNS, load_policy, main, save_checkpoint, save_learning_curves, train_ppo
+from harness.checkpoints import load_policy, save_checkpoint
+from harness.run_ppo import HISTORY_COLUMNS, main, save_learning_curves, train_ppo
 
 TINY = {"n_steps": 128, "batch_size": 32, "n_epochs": 2, "hidden_sizes": [16, 16]}
 
