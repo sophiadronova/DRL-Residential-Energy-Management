@@ -10,7 +10,10 @@ from energy_env import BatteryConfig
 from . import (Protocol, aggregate, idle_policy, load_splits, load_summaries, make_random_policy,
                price_thresholds, rule_based_factory, run_baseline, tune_rule_based)
 
-from energy_env.constants import DISCRETE, CONTINUOUS, RULE_BASED_DISCRETE, RULE_BASED_CONTINUOUS, SHARED_PATH, BASELINES_PATH
+from energy_env.constants import (DISCRETE, CONTINUOUS,
+                                  RULE_BASED_DISCRETE, RULE_BASED_CONTINUOUS,
+                                  IDLE, RANDOM,
+                                  SHARED_PATH, BASELINES_PATH)
 
 from dataclasses import replace
 from .config import load_configs
@@ -87,7 +90,23 @@ def main(proto=None, baseline_config=None):
         rule_based_fac = rule_based_factory(agent_class, low, high, **kwargs)
         run_baseline(name, rule_based_fac, agent_proto, splits=splits,)
 
-    print(aggregate(load_summaries(results_dir)).round(3).to_string(index=False))
+    # print(aggregate(load_summaries(results_dir)).round(3).to_string(index=False))
+    baseline_algos = {
+        IDLE,
+        RANDOM,
+        RULE_BASED_DISCRETE,
+        RULE_BASED_CONTINUOUS,
+    }
+
+    results = aggregate(load_summaries(results_dir))
+
+    results = (
+        results[results["algo"].isin(baseline_algos)]
+        .sort_values("run_id")
+        .drop_duplicates(subset=["algo", "split"], keep="last")
+    )
+
+    print(results.round(3).to_string(index=False))
 
 
 if __name__ == "__main__":

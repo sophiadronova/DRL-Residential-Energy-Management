@@ -51,6 +51,8 @@ CONTINUOUS = "continuous"
 
 RULE_BASED_DISCRETE = "rule_based_discrete"
 RULE_BASED_CONTINUOUS = "rule_based_continuous"
+IDLE = "idle"
+RANDOM = "random"
 
 ACTION_MODES = (DISCRETE, CONTINUOUS)
 
