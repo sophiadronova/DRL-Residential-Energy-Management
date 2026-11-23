@@ -21,7 +21,7 @@ from energy_env import BatteryConfig
 from energy_env.constants import (
     BASELINES_PATH, BATTERY, CONTINUOUS, DDQN, DISCRETE, DQN,
     PPO, RULE_BASED_CONTINUOUS, RULE_BASED_DISCRETE, SAC,
-    SHARED_PATH, TEST,
+    SHARED_PATH, TEST, IDLE, RANDOM
 )
 
 from . import idle_policy, make_random_policy, price_thresholds, rule_based_factory
@@ -29,10 +29,11 @@ from .config import load_configs
 from .evaluate import evaluate
 from .runner import set_seed
 from .splits import load_splits, make_envs
+from .plotting import load_validation_results, plot_test_results
 
 
 ACTION_MODES = {DQN: DISCRETE, DDQN: DISCRETE, PPO: CONTINUOUS, SAC: CONTINUOUS}
-BASELINE_NAMES = ("idle", "random", RULE_BASED_DISCRETE, RULE_BASED_CONTINUOUS)
+BASELINE_NAMES = (IDLE, RANDOM, RULE_BASED_DISCRETE, RULE_BASED_CONTINUOUS)
 # These quantile pairs were selected before examining the 2019 test set.
 RULE_QUANTILES = {
     RULE_BASED_DISCRETE: (0.15, 0.85),
@@ -117,8 +118,10 @@ def run_learned(algo, source_run_id, proto, splits, output_dir):
             "checkpoint": str(checkpoint_file),
             **result.summary,
         })
+        algo_dir = output_dir / algo
+        algo_dir.mkdir(parents=True, exist_ok=True)
         result.trajectory.to_csv(
-            output_dir / f"{algo}_seed{seed}_trajectory.csv", index=False
+            algo_dir / f"{algo}_seed{seed}_trajectory.csv", index=False
         )
         print(f"{algo} seed {seed}: cost={result.summary['cost']:.3f}")
     return rows
@@ -138,9 +141,9 @@ def run_baselines(proto, splits, output_dir):
             set_seed(seed)
             env = make_test_env(proto, splits, action_mode)
 
-            if algo == "idle":
+            if algo == IDLE:
                 policy = idle_policy
-            elif algo == "random":
+            elif algo == RANDOM:
                 policy = make_random_policy(seed)
             else:
                 low_q, high_q = RULE_QUANTILES[algo]
@@ -164,8 +167,11 @@ def run_baselines(proto, splits, output_dir):
                 "checkpoint": "",
                 **result.summary,
             })
+
+            algo_dir = output_dir / algo
+            algo_dir.mkdir(parents=True, exist_ok=True)
             result.trajectory.to_csv(
-                output_dir / f"{algo}_seed{seed}_trajectory.csv", index=False
+                algo_dir / f"{algo}_seed{seed}_trajectory.csv", index=False
             )
             print(f"{algo} seed {seed}: cost={result.summary['cost']:.3f}")
     return rows
@@ -217,7 +223,7 @@ def main():
 
     proto, _ = load_configs(SHARED_PATH, BASELINES_PATH)
     splits = load_splits(proto.data_path, proto.data_config())
-    output_dir = Path(proto.results_dir) / "test"
+    output_dir = Path(proto.results_dir) / "test_eval"
     output_dir.mkdir(parents=True, exist_ok=True)
 
     rows = run_baselines(proto, splits, output_dir)
@@ -226,8 +232,22 @@ def main():
 
     results = pd.DataFrame(rows)
     results.to_csv(output_dir / "test_per_seed.csv", index=False)
+
     summary = summarize(results)
     summary.to_csv(output_dir / "test_comparison.csv", index=False)
+
+    validation_results = load_validation_results(
+        proto.results_dir,
+        selected,
+        BASELINE_NAMES,
+    )
+
+    plot_test_results(
+        test_results=results,
+        validation_results=validation_results,
+        output_dir=output_dir,
+    )
+
     print("\nTest comparison:")
     print(summary.round(3).to_string(index=False))
     print(f"\nSaved to {output_dir}")

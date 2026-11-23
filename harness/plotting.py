@@ -1,6 +1,11 @@
 
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import pandas as pd
+import numpy as np
+from .results import load_summaries
+
 
 
 def plot_training_loss(steps, losses, save_path, algo="DQN"):
@@ -128,3 +133,128 @@ def plot_sac_losses(steps, q1_losses, q2_losses, actor_losses, save_path):
     fig.tight_layout()
     fig.savefig(save_path, dpi=150)
     plt.close(fig)
+
+
+########################################################################
+######################## TEST PLOTS ####################################
+########################################################################
+PLOT_ORDER = (
+    "idle", "random", "rule_based_discrete", "rule_based_continuous",
+    "dqn", "ddqn", "ppo", "sac",
+)
+
+
+def load_validation_results(results_dir, selected_runs, baseline_names):
+    """Read saved validation evaluations, never retrain or retune policies."""
+    root = Path(results_dir)
+    frames = []
+
+    for algo in (*baseline_names, *selected_runs):
+        # For learned agents, use the exact run whose checkpoint was tested.
+        # For reference policies, use their most recently saved validation run.
+        folder = root / algo
+        if algo in selected_runs:
+            folder = folder / selected_runs[algo]
+
+        data = load_summaries(folder)
+        data = data[(data["algo"] == algo) & (data["split"] == "val")].copy()
+        if data.empty:
+            raise ValueError(f"No saved validation results found for {algo} in {folder}")
+
+        if algo not in selected_runs:
+            latest_run_id = data["run_id"].max()
+            data = data[data["run_id"] == latest_run_id]
+        frames.append(data)
+
+    return pd.concat(frames, ignore_index=True)
+
+
+def _summary(df):
+    return df.groupby("algo").agg(
+        cost_mean=("cost", "mean"),
+        cost_std=("cost", "std"),
+        savings_mean=("savings_pct", "mean"),
+        savings_std=("savings_pct", "std"),
+        cycles_mean=("battery_cycles", "mean"),
+        cycles_std=("battery_cycles", "std"),
+    )
+
+
+def _order(*frames):
+    found = set().union(*(set(frame.index) for frame in frames))
+    return [algo for algo in PLOT_ORDER if algo in found]
+
+
+def plot_test_cost(test_results, output_dir):
+    test = _summary(test_results)
+    labels = _order(test)
+    x = np.arange(len(labels))
+    means = test.loc[labels, "cost_mean"].to_numpy()
+    std = test.loc[labels, "cost_std"].fillna(0).to_numpy()
+
+    fig, ax = plt.subplots(figsize=(11, 5))
+    ax.bar(x, means, yerr=std, capsize=4)
+    ax.set_xticks(x, [name.replace("_", "\n") for name in labels])
+    ax.set_ylabel("Annual electricity cost (GBP)")
+    ax.set_title("2019 test: electricity cost by policy")
+    ax.grid(axis="y", alpha=0.25)
+    ax.set_axisbelow(True)
+    fig.tight_layout()
+    fig.savefig(output_dir / "test_cost_comparison.png", dpi=180)
+    plt.close(fig)
+
+
+def plot_validation_vs_test_savings(validation_results, test_results, output_dir):
+    val = _summary(validation_results)
+    test = _summary(test_results)
+    labels = [algo for algo in _order(val, test) if algo in val.index and algo in test.index]
+    x = np.arange(len(labels))
+    width = 0.38
+
+    val_mean = val.loc[labels, "savings_mean"].to_numpy()
+    val_std = val.loc[labels, "savings_std"].fillna(0).to_numpy()
+    test_mean = test.loc[labels, "savings_mean"].to_numpy()
+    test_std = test.loc[labels, "savings_std"].fillna(0).to_numpy()
+
+    fig, ax = plt.subplots(figsize=(11, 5))
+    ax.bar(x - width / 2, val_mean, width, yerr=val_std, capsize=3, label="Validation (2018)")
+    ax.bar(x + width / 2, test_mean, width, yerr=test_std, capsize=3, label="Test (2019)")
+    ax.axhline(0, linewidth=0.8)
+    ax.set_xticks(x, [name.replace("_", "\n") for name in labels])
+    ax.set_ylabel("Savings relative to idle (%)")
+    ax.set_title("Validation vs. test: relative electricity savings")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.25)
+    ax.set_axisbelow(True)
+    fig.tight_layout()
+    fig.savefig(output_dir / "validation_vs_test_savings.png", dpi=180)
+    plt.close(fig)
+
+
+def plot_cost_vs_battery_cycles(test_results, output_dir):
+    test = _summary(test_results)
+    labels = _order(test)
+
+    fig, ax = plt.subplots(figsize=(9, 6))
+    for algo in labels:
+        row = test.loc[algo]
+        ax.scatter(row["cycles_mean"], row["cost_mean"], s=75)
+        ax.annotate(algo, (row["cycles_mean"], row["cost_mean"]),
+                    xytext=(5, 5), textcoords="offset points", fontsize=9)
+
+    ax.set_xlabel("Equivalent full battery cycles/year")
+    ax.set_ylabel("Annual electricity cost (GBP)")
+    ax.set_title("2019 test: electricity cost vs. battery cycling")
+    ax.grid(alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(output_dir / "cost_vs_battery_cycles.png", dpi=180)
+    plt.close(fig)
+
+
+def plot_test_results(test_results, validation_results, output_dir):
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    plot_test_cost(test_results, output_dir)
+    plot_validation_vs_test_savings(validation_results, test_results, output_dir)
+    plot_cost_vs_battery_cycles(test_results, output_dir)
+    print(f"Test figures saved to {output_dir}")
