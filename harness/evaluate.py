@@ -15,7 +15,7 @@ SUMMARY_KEYS = (
     "cost", "savings_pct", "idle_cost", "total_reward", "grid_import_kwh", "grid_export_kwh",
     "curtailed_kwh", "renewable_kwh", "renewable_used_kwh", "renewable_exported_kwh", "load_kwh",
     "battery_charge_kwh", "battery_discharge_kwh", "battery_cycles", "final_soc",
-    "renewable_self_consumption", "renewable_utilization", "steps",
+    "renewable_self_consumption", "renewable_utilization", "steps", "degradation_cost", "total_cost",
 )
 
 

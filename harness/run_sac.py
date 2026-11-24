@@ -103,7 +103,7 @@ def train_sac(train_env, val_env, seed, total_timesteps, config, run_dir):
             # Evaluate the current deterministic policy on val_env
             result = evaluate(val_env, agent.policy, seed=seed)
 
-            val_cost = float(result.summary["cost"])
+            val_cost = float(result.summary["total_cost"])
 
             validation_steps.append(step)
             validation_costs.append(val_cost)
