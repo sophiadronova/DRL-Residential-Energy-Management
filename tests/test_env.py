@@ -333,3 +333,25 @@ def test_degradation_episode_summary(sample_data):
 def test_negative_degradation_coefficient():
     with pytest.raises(ValueError):
         BatteryConfig(degradation_cost_per_kwh=-0.01)
+
+def test_degradation_config(sample_data):
+    coefficient = 0.01
+
+    battery = BatteryConfig(
+        degradation_cost_per_kwh=coefficient,
+    )
+
+    train_env = make_test_env(
+        sample_data,
+        battery=battery,
+        action_mode=CONTINUOUS,
+    )
+
+    val_env = make_test_env(
+        sample_data,
+        battery=battery,
+        action_mode=CONTINUOUS,
+    )
+
+    assert train_env.cfg.battery.degradation_cost_per_kwh == pytest.approx(coefficient)
+    assert val_env.cfg.battery.degradation_cost_per_kwh == pytest.approx(coefficient)

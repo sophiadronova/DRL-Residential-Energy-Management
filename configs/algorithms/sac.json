@@ -12,6 +12,7 @@
     "alpha": 0.2,
     "auto_entropy_tuning": true,
     "reward_scaling": 100.0,
-    "eval_frequency": 20000
+    "eval_frequency": 20000,
+    "degradation_cost_per_kwh": 0.01
   }
 }

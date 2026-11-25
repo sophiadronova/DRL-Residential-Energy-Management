@@ -2,6 +2,7 @@
 """Train and evaluate SAC using the shared experiment harness."""
 import pandas as pd
 import copy
+import pytest
 import torch
 from pathlib import Path
 
@@ -21,6 +22,10 @@ from .run_dqn import save_aggregate_summary, save_learning_curves
 
 def train_sac(train_env, val_env, seed, total_timesteps, config, run_dir):
     """Train SAC and return a deterministic evaluation policy."""
+    expected = config.get("degradation_cost_per_kwh", 0.0)
+
+    assert train_env.cfg.battery.degradation_cost_per_kwh == pytest.approx(expected)
+    assert val_env.cfg.battery.degradation_cost_per_kwh == pytest.approx(expected)
 
     run_dir.mkdir(parents=True, exist_ok=True)
 
@@ -52,6 +57,7 @@ def train_sac(train_env, val_env, seed, total_timesteps, config, run_dir):
     eval_frequency = config.get("eval_frequency", 20000)
     validation_steps = []
     validation_costs = []
+    validation_total_costs = []
 
     best_val_cost = float("inf")
     best_step = 0
@@ -103,13 +109,15 @@ def train_sac(train_env, val_env, seed, total_timesteps, config, run_dir):
             # Evaluate the current deterministic policy on val_env
             result = evaluate(val_env, agent.policy, seed=seed)
 
-            val_cost = float(result.summary["total_cost"])
+            val_cost = float(result.summary["cost"])
+            val_total_cost = float(result.summary["total_cost"])
 
             validation_steps.append(step)
             validation_costs.append(val_cost)
+            validation_total_costs.append(val_total_cost)
 
-            if val_cost < best_val_cost:
-                best_val_cost = val_cost
+            if val_total_cost < best_val_cost:
+                best_val_cost = val_total_cost
                 best_step = step
                 best_state = copy.deepcopy(agent.state_dict())
 
@@ -128,8 +136,9 @@ def train_sac(train_env, val_env, seed, total_timesteps, config, run_dir):
 
             print(
                 f"Seed {seed} | Step {step}/{total_timesteps} | "
-                f"Val cost {val_cost:.3f} | "
-                f"Best {best_val_cost:.3f}"
+                f"Electricity cost {val_cost:.3f} | "
+                f"Total cost {val_total_cost:.3f} | "
+                f"Best total cost {best_val_cost:.3f}"
             )
 
     pd.DataFrame({
@@ -149,16 +158,17 @@ def train_sac(train_env, val_env, seed, total_timesteps, config, run_dir):
     pd.DataFrame({
         "step": validation_steps,
         "val_cost": validation_costs,
+        "val_total_cost": val_total_cost
     }).to_csv(seed_dir / "validation.csv", index=False)
 
     plot_sac_losses(loss_steps, q1_losses, q2_losses, actor_losses, seed_dir / "loss.png")
     plot_training_rewards(episode_steps, episode_rewards, seed_dir / "rewards.png", algo=SAC)
-    plot_validation_cost(validation_steps, validation_costs, seed_dir / "validation.png", algo=SAC)
+    plot_validation_cost(validation_steps, validation_total_costs, seed_dir / "validation.png", algo=SAC)
 
     if best_state is not None:
         agent.load_state_dict(best_state)
         print(
-            f"Seed {seed} | Best validation cost: "
+            f"Seed {seed} | Best validation total cost: "
             f"{best_val_cost:.3f} at step {best_step}"
         )
 
@@ -194,6 +204,17 @@ def main():
         action_mode=CONTINUOUS,
         seeds=tuple(config["seeds"]),
         total_timesteps=config["total_timesteps"],
+        battery=replace(
+            proto.battery,
+            degradation_cost_per_kwh=config.get(
+                "degradation_cost_per_kwh", 0.0
+            ),
+        ),       
+    )
+
+    print(
+        f"SAC degradation coefficient: "
+        f"{proto.battery.degradation_cost_per_kwh:.4f} GBP/kWh"
     )
 
     splits = load_splits(proto.data_path, proto.data_config(),)
@@ -242,11 +263,11 @@ def main():
         split="val",
     )
 
-    cost_summary = summary.set_index("metric").loc["cost"]
-
-    print("\nSAC validation cost across seeds:")
-    print(f"Mean: {cost_summary['mean']:.3f}")
-    print(f"Std:  {cost_summary['std']:.3f}")
+    metrics = summary.set_index("metric")
+    for metric in ("cost", "degradation_cost", "total_cost", "battery_cycles"):
+        if metric in metrics.index:
+            stats = metrics.loc[metric]
+            print(f"{metric}: {stats['mean']:.3f} ± {stats['std']:.3f}")
 
 
 if __name__ == "__main__":
