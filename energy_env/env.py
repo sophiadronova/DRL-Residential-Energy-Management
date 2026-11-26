@@ -95,9 +95,14 @@ class EnergyManagementEnv(gym.Env):
             raise ValueError(f"EnergyData missing required features: {missing}")
 
         self._bat = self.cfg.battery
+
         self._n = len(data)
-        if self.cfg.episode_len is not None and self.cfg.episode_len > self._n:
-            raise ValueError(f"episode_len {self.cfg.episode_len} > dataset length {self._n}")
+        self._available_steps = self._n - self.cfg.forecast_horizon
+        if self._available_steps <= 0:
+            raise ValueError("Dataset is too short for the forecast horizon")
+        if self.cfg.episode_len is not None and self.cfg.episode_len > self._available_steps:
+            raise ValueError(f"episode_len {self.cfg.episode_len} > available steps {self._available_steps}")
+        
         self._scales = dict(scales) if scales is not None else data.scales(self.cfg)
 
         if self.cfg.action_mode == DISCRETE:
@@ -156,15 +161,19 @@ class EnergyManagementEnv(gym.Env):
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         super().reset(seed=seed)
         options = options or {}
-        length = self._n if self.cfg.episode_len is None else self.cfg.episode_len
+
+        length = self._available_steps if self.cfg.episode_len is None else self.cfg.episode_len
+        max_start = self._available_steps - length
+
         if "start_index" in options:
             start = int(options["start_index"])
-            if not 0 <= start <= self._n - length:
-                raise ValueError(f"start_index must be in [0, {self._n - length}]")
-        elif self.cfg.random_start and length < self._n:
-            start = int(self.np_random.integers(0, self._n - length + 1))
+            if not 0 <= start <= max_start:
+                raise ValueError(f"start_index must be in [0, {max_start}]")
+        elif self.cfg.random_start and max_start > 0:
+            start = int(self.np_random.integers(0, max_start + 1))
         else:
             start = 0
+
         self._start, self._t, self._end = start, start, start + length
 
         if self.cfg.random_initial_soc:
@@ -274,19 +283,9 @@ class EnergyManagementEnv(gym.Env):
             return _DISCRETE_LEVEL[int(action)]
         return float(np.clip(np.asarray(action, dtype=np.float64).reshape(-1)[0], -1.0, 1.0))
 
-    # def _obs(self, t: int) -> np.ndarray:
-    #     t = min(t, self._n - 1)  # final next-state after truncation reuses the last row
-    #     solar, load, price = (self.data.solar_kw[t], self.data.load_kw[t], self.data.price[t])
-    #     if self.cfg.normalize_obs:
-    #         solar, load, price = (solar / self._scales["solar"], load / self._scales["load"],
-    #                               price / self._scales["price"])
-    #     ah = 2 * math.pi * self.data.hour[t] / 24
-    #     am = 2 * math.pi * (self.data.month[t] - 1) / 12
-    #     return np.array([solar, load, self.soc, price, math.sin(ah), math.cos(ah),
-    #                      math.sin(am), math.cos(am)], dtype=np.float32)
     def _obs(self, t: int) -> np.ndarray:
         """Build the observation using the configured features."""
-        t = min(t, self._n - 1)
+        t = min(t, self._available_steps - 1)
 
         # dataset features
         values = {
@@ -313,15 +312,33 @@ class EnergyManagementEnv(gym.Env):
         values[MONTH_SIN] = math.sin(am)
         values[MONTH_COS] = math.cos(am)
 
+        # actual future load values
+        if self.cfg.future_load:
+            for i in range(1, self.cfg.forecast_horizon + 1):
+                values[f"future_load_{i}"] = float(self.data.columns[LOAD][t + i])
+
+        # actual future electrcity prices
+        if self.cfg.future_price:
+            for i in range(1, self.cfg.forecast_horizon + 1):
+                values[f"future_price_{i}"] = float(self.data.columns[PRICE_CURRENT][t + i])
+
         # construct observations in the configured order
         obs = []
         for name in self.cfg.obs_names:
             value = values[name]
-            if self.cfg.normalize_obs and name in self._scales:
-                value /= self._scales[name]
+
+            if self.cfg.normalize_obs:
+                if name.startswith("future_load_"):
+                    value /= self._scales[LOAD]
+                elif name.startswith("future_price_"):
+                    value /= self._scales[PRICE_CURRENT]
+                elif name in self._scales:
+                    value /= self._scales[name]
+
             obs.append(value)
 
         return np.asarray(obs, dtype=np.float32)
+
 
 def make_env(data: EnergyData, scales: dict[str, float] | None = None, **config_kwargs):
     battery = config_kwargs.pop(BATTERY, None)

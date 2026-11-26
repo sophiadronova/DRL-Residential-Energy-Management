@@ -194,7 +194,14 @@ def main():
         action_mode=CONTINUOUS,
         seeds=tuple(config["seeds"]),
         total_timesteps=config["total_timesteps"],
+        env_kwargs={
+            **proto.env_kwargs,
+            "forecast_horizon": config.get("forecast_horizon", 0),
+            "future_load": config.get("future_load", False),
+            "future_price": config.get("future_price", False),
+        },
     )
+    print("Environment settings:", proto.env_kwargs)
 
     splits = load_splits(proto.data_path, proto.data_config(),)
 

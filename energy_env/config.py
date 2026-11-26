@@ -78,6 +78,11 @@ class EnvConfig:
     reward_scale: float = 1.0  # reward = -cost * reward_scale (cost itself is in GBP)
     normalize_obs: bool = True
 
+    # future information
+    forecast_horizon: int = 0
+    future_load: bool = False
+    future_price: bool = False
+
     @property
     def obs_names(self) -> tuple[str, ...]:
         """Generate observation names based on environment configuration."""
@@ -87,6 +92,11 @@ class EnvConfig:
             names.append(RENEWABLE)
         names.extend(self.optional_obs)
         names.extend([HOUR_SIN, HOUR_COS, MONTH_SIN, MONTH_COS,])
+
+        if self.future_load:
+            names.extend(f"future_load_{i}" for i in range(1, self.forecast_horizon + 1))
+        if self.future_price:
+            names.extend(f"future_price_{i}" for i in range(1, self.forecast_horizon + 1))
 
         return tuple(names)
 
@@ -110,3 +120,8 @@ class EnvConfig:
             raise ValueError("export_price_ratio must be non-negative")
         if self.reward_scale <= 0:
             raise ValueError("reward_scale must be positive")
+        if self.forecast_horizon < 0:
+            raise ValueError("forecast_horizon must be non-negative")
+        if (self.future_load or self.future_price) and self.forecast_horizon == 0:
+            raise ValueError("forecast_horizon must be positive when future information is enabled")
+            

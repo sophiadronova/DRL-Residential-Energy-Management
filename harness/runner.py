@@ -31,6 +31,10 @@ class Protocol:
     results_dir: str = "results"
     env_kwargs: dict = field(default_factory=dict)  # other EnvConfig fields, e.g. allow_export=True
 
+    forecast_horizon: int = 0
+    future_load: bool = False
+    future_price: bool = False
+
     def data_config(self) -> EnvConfig:
         """Decides which columns are loaded and scaled."""
         return EnvConfig(renewable_sources=self.renewable_sources, optional_obs=self.optional_obs)

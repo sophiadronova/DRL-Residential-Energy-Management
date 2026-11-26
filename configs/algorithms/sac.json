@@ -12,6 +12,9 @@
     "alpha": 0.2,
     "auto_entropy_tuning": true,
     "reward_scaling": 100.0,
-    "eval_frequency": 20000
+    "eval_frequency": 20000,
+    "forecast_horizon": 6,
+    "future_load": true,
+    "future_price": true
   }
 }
