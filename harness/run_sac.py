@@ -3,7 +3,6 @@
 import pandas as pd
 import copy
 import pytest
-import torch
 from pathlib import Path
 
 from dataclasses import replace
@@ -171,22 +170,6 @@ def train_sac(train_env, val_env, seed, total_timesteps, config, run_dir):
             f"Seed {seed} | Best validation total cost: "
             f"{best_val_cost:.3f} at step {best_step}"
         )
-
-    return agent.policy
-
-
-def load_policy(path):
-    """Load a saved SAC policy for evaluation."""
-
-    checkpoint = torch.load(path, weights_only=True)
-
-    agent = SACAgent(
-        obs_dim=checkpoint["obs_dim"],
-        act_dim=checkpoint["act_dim"],
-        config=checkpoint["config"],
-    )
-
-    agent.load_state_dict(checkpoint["state_dict"])
 
     return agent.policy
 
