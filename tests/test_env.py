@@ -241,3 +241,117 @@ def test_renewable_curtailment():
     assert info["curtailed_kwh"] == pytest.approx(1.0)
     assert info["grid_import_kwh"] == pytest.approx(0.0)
     assert reward == pytest.approx(0.0)
+
+@pytest.mark.parametrize("coefficient", [0.0, 0.005, 0.01, 0.02])
+@pytest.mark.parametrize("action", [-1.0, 0.0, 1.0])
+def test_degradation_calculation(sample_data, coefficient, action):
+    battery = BatteryConfig(
+        degradation_cost_per_kwh=coefficient,
+    )
+
+    env = make_test_env(
+        sample_data,
+        battery=battery,
+        action_mode=CONTINUOUS,
+    )
+    env.reset(seed=0)
+
+    _, reward, _, _, info = env.step(
+        np.array([action], dtype=np.float32)
+    )
+
+    expected = (
+        coefficient
+        * abs(info["battery_kw"])
+        * env.cfg.dt_hours
+    )
+
+    assert info["degradation_cost"] == pytest.approx(expected)
+    assert info["total_cost"] == pytest.approx(
+        info["cost"] + expected
+    )
+    assert reward == pytest.approx(
+        -info["total_cost"] * env.cfg.reward_scale
+    )
+
+def test_no_degradation_when_idle(sample_data):
+    battery = BatteryConfig(
+        degradation_cost_per_kwh=0.01,
+    )
+
+    env = make_test_env(
+        sample_data,
+        battery=battery,
+        action_mode=CONTINUOUS,
+    )
+    env.reset(seed=0)
+
+    _, _, _, _, info = env.step(
+        np.array([0.0], dtype=np.float32)
+    )
+
+    assert info["battery_kw"] == pytest.approx(0.0)
+    assert info["degradation_cost"] == pytest.approx(0.0)
+
+def test_degradation_episode_summary(sample_data):
+    battery = BatteryConfig(
+        degradation_cost_per_kwh=0.01,
+    )
+
+    env = make_test_env(
+        sample_data,
+        battery=battery,
+        action_mode=CONTINUOUS,
+    )
+    env.reset(seed=0)
+
+    total_degradation = 0.0
+    total_electricity = 0.0
+
+    for _ in range(24):
+        _, _, _, truncated, info = env.step(
+            np.array([-1.0], dtype=np.float32)
+        )
+
+        total_degradation += info["degradation_cost"]
+        total_electricity += info["cost"]
+
+    assert truncated
+
+    episode = info["episode"]
+
+    assert episode["degradation_cost"] == pytest.approx(
+        total_degradation
+    )
+    assert episode["cost"] == pytest.approx(
+        total_electricity
+    )
+    assert episode["total_cost"] == pytest.approx(
+        total_electricity + total_degradation
+    )
+
+def test_negative_degradation_coefficient():
+    with pytest.raises(ValueError):
+        BatteryConfig(degradation_cost_per_kwh=-0.01)
+
+def test_degradation_config(sample_data):
+    coefficient = 0.01
+
+    battery = BatteryConfig(
+        degradation_cost_per_kwh=coefficient,
+    )
+
+    train_env = make_test_env(
+        sample_data,
+        battery=battery,
+        action_mode=CONTINUOUS,
+    )
+
+    val_env = make_test_env(
+        sample_data,
+        battery=battery,
+        action_mode=CONTINUOUS,
+    )
+
+    assert train_env.cfg.battery.degradation_cost_per_kwh == pytest.approx(coefficient)
+    assert val_env.cfg.battery.degradation_cost_per_kwh == pytest.approx(coefficient)

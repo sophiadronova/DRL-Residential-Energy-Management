@@ -260,6 +260,94 @@ def plot_test_results(test_results, validation_results, output_dir):
     print(f"Test figures saved to {output_dir}")
 
 
+########################################################################
+######################## DEGRADATION PLOTS ####################################
+########################################################################
+
+def plot_degradation_cycles(df, save_path):
+    """Compare battery cycling across degradation coefficients."""
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    x = np.arange(len(df))
+    labels = [f"{v:g}" for v in df["coefficient"]]
+
+    ax.errorbar(
+        x,
+        df["cycles_mean"],
+        yerr=df["cycles_std"],
+        fmt="o-",
+        capsize=4,
+        linewidth=2,
+        markersize=6,
+    )
+
+    ax.set_xlabel("Degradation Coefficient (GBP/kWh)")
+    ax.set_ylabel("Equivalent Full Battery Cycles")
+    ax.set_title("Battery Cycling vs. Degradation Penalty")
+    ax.set_xticks(x, labels)
+    ax.grid(alpha=0.3)
+
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)
+
+
+def plot_degradation_electricity_cost(df, save_path):
+    """Compare electricity costs across degradation coefficients."""
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    ax.errorbar(
+        df["coefficient"],
+        df["electricity_mean"],
+        yerr=df["electricity_std"],
+        fmt="o-",
+        capsize=4,
+        linewidth=2,
+        markersize=6,
+        label="SAC",
+    )
+
+    ax.set_xlabel("Degradation Coefficient (GBP/kWh)")
+    ax.set_ylabel("Electricity Cost (GBP)")
+    ax.set_title("Electricity Cost vs. Degradation Penalty")
+    ax.set_xticks(df["coefficient"])
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)
+
+
+def plot_degradation_tradeoff(df, save_path):
+    """Show electricity cost versus battery cycling for each coefficient."""
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    df = df.sort_values("cycles_mean")
+
+    ax.plot(
+        df["cycles_mean"],
+        df["electricity_mean"],
+        marker="o",
+        linewidth=2,
+        markersize=7,
+    )
+
+    for _, row in df.iterrows():
+        ax.annotate(
+            f"λ = {row['coefficient']:g}",
+            (row["cycles_mean"], row["electricity_mean"]),
+            xytext=(8, 8),
+            textcoords="offset points",
+            fontsize=10,
+        )
+
+    ax.set_xlabel("Equivalent Full Battery Cycles")
+    ax.set_ylabel("Electricity Cost (GBP)")
+    ax.set_title("Electricity Cost vs. Battery Cycling")
+    ax.grid(alpha=0.3)
+
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)
 
 ########################################################################
 ######################## GRID EXPORT PLOTS ####################################
@@ -301,7 +389,6 @@ def plot_export_cost(comparison, save_path):
     ax.legend()
     ax.grid(axis="y", alpha=0.3)
     ax.set_axisbelow(True)
-
     fig.tight_layout()
     fig.savefig(save_path, dpi=300)
     plt.close(fig)

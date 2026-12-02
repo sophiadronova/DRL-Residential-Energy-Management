@@ -38,6 +38,8 @@ class BatteryConfig:
     soc_max: float = 0.95
     initial_soc: float = 0.50
 
+    degradation_cost_per_kwh: float = 0.0
+
     def __post_init__(self) -> None:
         if self.capacity_kwh <= 0 or self.max_power_kw <= 0:
             raise ValueError("capacity_kwh and max_power_kw must be positive")
@@ -47,6 +49,8 @@ class BatteryConfig:
             raise ValueError("need 0 <= soc_min < soc_max <= 1")
         if not self.soc_min <= self.initial_soc <= self.soc_max:
             raise ValueError("initial_soc must lie within [soc_min, soc_max]")
+        if self.degradation_cost_per_kwh < 0:
+            raise ValueError("degradation_cost_per_kwh must be non-negative")
 
     @property
     def one_way_efficiency(self) -> float:
