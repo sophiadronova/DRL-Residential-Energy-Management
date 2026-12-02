@@ -12,7 +12,7 @@ from energy_env.constants import CONTINUOUS, SAC, SOLAR, SHARED_PATH, SAC_PATH
 from .config import load_configs
 from .splits import load_splits
 from .evaluate import evaluate
-from .run_sac import load_policy
+from .checkpoints import load_policy
 from .test import make_test_env
 from .checkpoints import checkpoint_path
 
