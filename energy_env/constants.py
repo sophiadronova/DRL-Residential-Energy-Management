@@ -7,6 +7,7 @@ DQN_PATH = "configs/algorithms/dqn.json"
 DDQN_PATH = "configs/algorithms/ddqn.json"
 BASELINES_PATH = "configs/algorithms/baselines.json"
 PPO_PATH = "configs/algorithms/ppo.json"
+SAC_PATH = "configs/algorithms/sac.json" 
 
 # observation features
 TIMESTAMP = "timestamp"
