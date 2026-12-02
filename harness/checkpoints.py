@@ -12,7 +12,7 @@ Format:
     config        the algorithm's settings, enough to rebuild the agent
     best_val_cost validation cost (GBP per year) the model was selected at
     best_step     training step the model was selected at
-    state_dict    weights: the whole agent for PPO, the online Q network for DQN and DDQN
+    state_dict    weights: the whole agent for PPO and SAC, the online Q network for DQN and DDQN
 """
 
 from pathlib import Path
@@ -22,7 +22,8 @@ import torch
 from agents.ddqn import DDQNAgent
 from agents.dqn import DQNAgent
 from agents.ppo import PPOAgent
-from energy_env.constants import DDQN, DQN, PPO
+from agents.sac import SACAgent
+from energy_env.constants import DDQN, DQN, PPO, SAC
 
 CHECKPOINT_KEYS = ("algo", "seed", "obs_dim", "act_dim", "config", "best_val_cost", "best_step", "state_dict")
 
@@ -46,7 +47,7 @@ def save_checkpoint(checkpoint: dict, path) -> Path:
 
 def load_checkpoint(path) -> dict:
     """Read a checkpoint back as a plain dict."""
-    checkpoint = torch.load(path, weights_only=True)
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     missing = [key for key in CHECKPOINT_KEYS if key not in checkpoint]
     if missing:
         raise ValueError(f"{path} is not a checkpoint: missing {missing}")
@@ -66,6 +67,9 @@ def load_policy(path):
         agent = (DDQNAgent if algo == DDQN else DQNAgent)(obs_dim, act_dim, config)
         agent.q_network.load_state_dict(state)
         agent.q_network.eval()
+    elif algo == SAC:
+        agent = SACAgent(obs_dim, act_dim, config)
+        agent.load_state_dict(state)
     else:
         raise NotImplementedError(f"no checkpoint loader for algorithm {algo!r}")
     return agent.policy
