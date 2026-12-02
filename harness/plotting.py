@@ -312,7 +312,6 @@ def plot_degradation_electricity_cost(df, save_path):
     ax.set_title("Electricity Cost vs. Degradation Penalty")
     ax.set_xticks(df["coefficient"])
     ax.grid(alpha=0.3)
-
     fig.tight_layout()
     fig.savefig(save_path, dpi=300)
     plt.close(fig)
@@ -345,6 +344,124 @@ def plot_degradation_tradeoff(df, save_path):
     ax.set_ylabel("Electricity Cost (GBP)")
     ax.set_title("Electricity Cost vs. Battery Cycling")
     ax.grid(alpha=0.3)
+
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)
+
+########################################################################
+######################## GRID EXPORT PLOTS ####################################
+########################################################################
+
+def plot_export_cost(comparison, save_path):
+    """Compare SAC net electricity costs with idle-battery baselines."""
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    df = comparison.sort_values("allow_export")
+    labels = ["No Export", "Export"]
+    x = np.arange(len(df))
+    width = 0.35
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    ax.bar(
+        x - width / 2,
+        df["cost_mean"],
+        width,
+        yerr=df["cost_std"],
+        capsize=5,
+        label="SAC",
+    )
+
+    ax.bar(
+        x + width / 2,
+        df["idle_cost_mean"],
+        width,
+        label="Idle Battery",
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Net Electricity Cost (£)")
+    ax.set_title("Grid Export: Net Electricity Cost")
+    ax.axhline(0, color="black", linewidth=0.8)
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+    ax.set_axisbelow(True)
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)
+
+
+def plot_export_cycles(comparison, save_path):
+    """Compare battery cycling with and without grid export."""
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    df = comparison.sort_values("allow_export")
+    labels = ["No Export", "Export"]
+    x = np.arange(len(df))
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    ax.bar(
+        x,
+        df["battery_cycles_mean"],
+        yerr=df["battery_cycles_std"],
+        capsize=5,
+        width=0.5,
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Equivalent Battery Cycles")
+    ax.set_title("Grid Export: Battery Cycling")
+    ax.grid(axis="y", alpha=0.3)
+    ax.set_axisbelow(True)
+
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)
+
+
+def plot_export_energy(comparison, save_path):
+    """Compare grid exports and renewable curtailment."""
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    df = comparison.sort_values("allow_export")
+    labels = ["No Export", "Export"]
+    x = np.arange(len(df))
+    width = 0.35
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    ax.bar(
+        x - width / 2,
+        df["grid_export_kwh_mean"],
+        width,
+        yerr=df["grid_export_kwh_std"],
+        capsize=5,
+        label="Grid Export",
+    )
+
+    ax.bar(
+        x + width / 2,
+        df["curtailed_kwh_mean"],
+        width,
+        yerr=df["curtailed_kwh_std"],
+        capsize=5,
+        label="Renewable Curtailment",
+    )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Energy (kWh)")
+    ax.set_title("Grid Export: Renewable Energy Management")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+    ax.set_axisbelow(True)
 
     fig.tight_layout()
     fig.savefig(save_path, dpi=300)
