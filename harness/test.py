@@ -1,6 +1,6 @@
 """Evaluate selected best-validation checkpoints and fixed baselines on 2019.
 
-Run as `python -m harness.test` after copying this file to `harness/test.py`.
+Run as `python -m harness.test --run-id ALGO=RUN_ID ...`.
 """
 from __future__ import annotations
 
@@ -11,10 +11,6 @@ from pathlib import Path
 import pandas as pd
 import torch
 
-from agents.dqn import DQNAgent
-from agents.ddqn import DDQNAgent
-from agents.ppo import PPOAgent
-from agents.sac import SACAgent
 from agents.rule_based_cont import RuleBasedContinuous
 from agents.rule_based_disc import RuleBasedDiscrete
 from energy_env import BatteryConfig
@@ -25,6 +21,7 @@ from energy_env.constants import (
 )
 
 from . import idle_policy, make_random_policy, price_thresholds, rule_based_factory
+from .checkpoints import load_checkpoint, load_policy as load_checkpoint_policy
 from .config import load_configs
 from .evaluate import evaluate
 from .runner import set_seed
@@ -55,8 +52,8 @@ def make_test_env(proto, splits, action_mode):
 
 
 def load_policy(algo, checkpoint_path, test_env, expected_seed):
-    """Reconstruct a model from the saved checkpoint, without training."""
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    """Check a saved checkpoint against the test environment, then rebuild its policy without training."""
+    checkpoint = load_checkpoint(checkpoint_path)
 
     if checkpoint.get("algo") != algo:
         raise ValueError(f"{checkpoint_path}: expected algorithm {algo!r}")
@@ -77,25 +74,7 @@ def load_policy(algo, checkpoint_path, test_env, expected_seed):
             f"{(expected_obs_dim, expected_act_dim)}"
         )
 
-    config = checkpoint["config"]
-    if algo == DQN:
-        agent = DQNAgent(obs_dim=obs_dim, act_dim=act_dim, config=config)
-        agent.q_network.load_state_dict(checkpoint["state_dict"])
-        agent.q_network.eval()
-    elif algo == DDQN:
-        agent = DDQNAgent(obs_dim=obs_dim, act_dim=act_dim, config=config)
-        agent.q_network.load_state_dict(checkpoint["state_dict"])
-        agent.q_network.eval()
-    elif algo == PPO:
-        agent = PPOAgent(obs_dim, act_dim, config)
-        agent.load_state_dict(checkpoint["state_dict"])
-    elif algo == SAC:
-        agent = SACAgent(obs_dim=obs_dim, act_dim=act_dim, config=config)
-        agent.load_state_dict(checkpoint["state_dict"])
-    else:
-        raise ValueError(f"Unknown algorithm: {algo}")
-
-    return agent.policy
+    return load_checkpoint_policy(checkpoint_path)
 
 
 def run_learned(algo, source_run_id, proto, splits, output_dir):
