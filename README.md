@@ -232,6 +232,13 @@ Evaluation results, aggregated metrics, and comparison plots are saved in `resul
 - `export_cycles.png`
 - `export_energy.png`
 
+## Unit Tests
+Run the unit tests from the root directory of the repository:
+
+​```bash
+python -m pytest tests/
+​```
+
 ## Results
 The main findings on the held-out 2019 test dataset are:
 
