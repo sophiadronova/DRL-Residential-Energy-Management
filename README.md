@@ -247,8 +247,8 @@ The main findings on the held-out 2019 test dataset are:
 - **Grid Export:** Enabling grid export reduced SAC's net electricity costs by 15.6%, reduced battery cycling by 21.7%, and eliminated renewable energy curtailment.
 
 ## Project Report and Video
-- [Final Project Report]
-- [Project Presentation Video]
+- [Final Project Report](report.pdf)
+- [Project Presentation Video](https://youtu.be/JKYItc7o4OU)
 
 ## Contributors
 - Sophia Dronova
